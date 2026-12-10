@@ -1,0 +1,357 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.ui.components.PrecisionCard
+import com.example.ui.components.SectionHeader
+import com.example.ui.components.StatusPill
+import com.example.ui.components.ToolCutsLogoMark
+import com.example.ui.navigation.TopDestination
+import com.example.ui.theme.ThemePreference
+import com.example.ui.viewmodel.HubViewModel
+
+@Composable
+fun HubScreen(
+    viewModel: HubViewModel,
+    onNavigate: (TopDestination) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val themePref by viewModel.themePreference.collectAsStateWithLifecycle()
+    val net by viewModel.networkSnapshot.collectAsStateWithLifecycle()
+    val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val serverStatus by viewModel.serverStatus.collectAsStateWithLifecycle()
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .widthIn(max = 820.dp),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(MaterialTheme.shapes.large)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_toolbox_hero_1796938533055),
+                    contentDescription = "ToolCuts Raft dark carbon hero banner",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.25f),
+                                    Color.Black.copy(alpha = 0.88f)
+                                )
+                            )
+                        )
+                        .padding(18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.align(Alignment.TopStart),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ToolCutsLogoMark(size = 48.dp)
+                        Column {
+                            Text(
+                                text = "ToolCuts Raft",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Cast • QR • Translate • Share • Diagnostics",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFD4D4DC)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StatusPill(
+                            label = if (net.isConnected) "${net.transportLabel} • ${net.localIp}" else "Offline",
+                            isActive = net.isConnected
+                        )
+                        if (serverStatus.isRunning) {
+                            StatusPill(
+                                label = "Portal :${serverStatus.port}",
+                                isActive = true
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            PrecisionCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Wifi,
+                            contentDescription = "Network status",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column {
+                            Text(
+                                text = "${net.transportLabel} Interface",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = buildString {
+                                    append("IP ${net.localIp}")
+                                    net.linkSpeedMbps?.let { append(" • ${it} Mbps") }
+                                    net.frequencyMhz?.let { append(" • ${it} MHz") }
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { viewModel.refreshNetwork() },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("hub_refresh_network")
+                    ) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh network status")
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionHeader(
+                title = "Core Utilities",
+                subtitle = "Launch any precision module"
+            )
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    HubToolTile(
+                        title = "Screen & Media Cast",
+                        description = "Mirror screen, stream video/photos to Smart TVs & browsers",
+                        icon = Icons.Filled.Cast,
+                        badge = "DLNA • Mirror",
+                        testTag = "hub_tile_cast",
+                        onClick = { onNavigate(TopDestination.CAST) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    HubToolTile(
+                        title = "QR & Barcode",
+                        description = "Live CameraX scanner, photo scan, Wi-Fi QR generator",
+                        icon = Icons.Filled.QrCodeScanner,
+                        badge = "${stats.qrCount} saved",
+                        testTag = "hub_tile_qr",
+                        onClick = { onNavigate(TopDestination.QR) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    HubToolTile(
+                        title = "Google Translate",
+                        description = "59+ languages, auto-detect, voice & offline models",
+                        icon = Icons.Filled.Translate,
+                        badge = "${stats.translationCount} saved",
+                        testTag = "hub_tile_translate",
+                        onClick = { onNavigate(TopDestination.TRANSLATE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    HubToolTile(
+                        title = "Fast File Share",
+                        description = "Wi-Fi QR drop, two-way browser upload & Bluetooth",
+                        icon = Icons.Filled.Share,
+                        badge = "${stats.transferCount} logs",
+                        testTag = "hub_tile_share",
+                        onClick = { onNavigate(TopDestination.SHARE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                HubToolTile(
+                    title = "ToolCuts Utility Lab",
+                    description = "Internet Speed Test • Network Diagnostic & Explainer • OCR & PDF Scanner • Image Compressor • dB Meter & Tone • LAN Scan & WoL • Compass & GPS • Password, Hash & Stopwatch • Torch & Level",
+                    icon = Icons.Filled.Build,
+                    badge = "15 Built-In Tools",
+                    testTag = "hub_tile_tools",
+                    onClick = { onNavigate(TopDestination.TOOLS) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        item {
+            SectionHeader(
+                title = "Appearance",
+                subtitle = "Default theme is Obsidian Black & Crimson Red"
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ThemePreference.entries.forEach { option ->
+                    FilterChip(
+                        selected = themePref == option,
+                        onClick = { viewModel.setThemePreference(option) },
+                        label = { Text(option.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.testTag("theme_chip_${option.name.lowercase()}")
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HubToolTile(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    badge: String,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    PrecisionCard(
+        onClick = onClick,
+        accentBorder = true,
+        modifier = modifier.testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .size(22.dp)
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = "Open $title",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}

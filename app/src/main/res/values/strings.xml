@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">ToolCuts Raft</string>
+    <string name="app_tagline">Precision Android Utility Suite</string>
+    <string name="nav_home">Hub</string>
+    <string name="nav_cast">Cast</string>
+    <string name="nav_qr">QR</string>
+    <string name="nav_translate">Translate</string>
+    <string name="nav_share">Share</string>
+    <string name="nav_tools">Tools</string>
+    <string name="camera_permission_rationale">Camera access is required to scan QR codes and barcodes in real time.</string>
+    <string name="bluetooth_permission_rationale">Bluetooth access lets ToolCuts Raft discover nearby paired devices for direct sharing.</string>
+</resources>

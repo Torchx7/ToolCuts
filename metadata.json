@@ -1,0 +1,6 @@
+{
+  "name": "ToolCuts Raft",
+  "description": "All-in-one Android utility toolbox featuring screen & media casting, QR scanner & generator, Google ML Kit multi-language translator, fast Wi-Fi/Bluetooth file sharing, and hardware diagnostic tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

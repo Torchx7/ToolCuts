@@ -1,0 +1,287 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.ui.components.ToolCutsLogoMark
+import com.example.ui.navigation.AppRoute
+import com.example.ui.navigation.TopDestination
+import com.example.ui.screens.CastScreen
+import com.example.ui.screens.HubScreen
+import com.example.ui.screens.QrScreen
+import com.example.ui.screens.ShareScreen
+import com.example.ui.screens.ToolsScreen
+import com.example.ui.screens.TranslateScreen
+import com.example.ui.theme.ToolCutsTheme
+import com.example.ui.viewmodel.CastViewModel
+import com.example.ui.viewmodel.HubViewModel
+import com.example.ui.viewmodel.QrViewModel
+import com.example.ui.viewmodel.ShareViewModel
+import com.example.ui.viewmodel.ToolsLabViewModel
+import com.example.ui.viewmodel.ToolsViewModel
+import com.example.ui.viewmodel.TranslateViewModel
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val hubViewModel: HubViewModel = viewModel()
+            val themePreference by hubViewModel.themePreference.collectAsStateWithLifecycle()
+
+            ToolCutsTheme(themePreference = themePreference) {
+                ToolCutsRootApp(hubViewModel = hubViewModel)
+            }
+        }
+    }
+}
+
+@Composable
+fun ToolCutsRootApp(
+    hubViewModel: HubViewModel,
+    castViewModel: CastViewModel = viewModel(),
+    qrViewModel: QrViewModel = viewModel(),
+    translateViewModel: TranslateViewModel = viewModel(),
+    shareViewModel: ShareViewModel = viewModel(),
+    toolsViewModel: ToolsViewModel = viewModel(),
+    toolsLabViewModel: ToolsLabViewModel = viewModel()
+) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDest = backStackEntry?.destination
+
+    val selectedTab = when {
+        currentDest?.hasRoute<AppRoute.Cast>() == true -> TopDestination.CAST
+        currentDest?.hasRoute<AppRoute.Qr>() == true -> TopDestination.QR
+        currentDest?.hasRoute<AppRoute.Translate>() == true -> TopDestination.TRANSLATE
+        currentDest?.hasRoute<AppRoute.Share>() == true -> TopDestination.SHARE
+        currentDest?.hasRoute<AppRoute.Tools>() == true -> TopDestination.TOOLS
+        else -> TopDestination.HUB
+    }
+
+    fun navigateToTop(dest: TopDestination, translatePrefill: String = "") {
+        val route: AppRoute = when (dest) {
+            TopDestination.HUB -> AppRoute.Hub
+            TopDestination.CAST -> AppRoute.Cast
+            TopDestination.QR -> AppRoute.Qr
+            TopDestination.TRANSLATE -> AppRoute.Translate(initialText = translatePrefill)
+            TopDestination.SHARE -> AppRoute.Share
+            TopDestination.TOOLS -> AppRoute.Tools
+        }
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = translatePrefill.isBlank()
+            }
+            launchSingleTop = true
+            restoreState = translatePrefill.isBlank()
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        if (useRail) {
+            Scaffold(
+                contentWindowInsets = WindowInsets.safeDrawing
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    NavigationRail(
+                        modifier = Modifier.fillMaxHeight(),
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        header = {
+                            ToolCutsLogoMark(
+                                size = 38.dp,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                    ) {
+                        TopDestination.entries.forEach { dest ->
+                            val selected = selectedTab == dest
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateToTop(dest) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.label
+                                    )
+                                },
+                                label = { Text(dest.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                ),
+                                modifier = Modifier.testTag(dest.testTag)
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        ToolCutsNavHost(
+                            navController = navController,
+                            hubViewModel = hubViewModel,
+                            castViewModel = castViewModel,
+                            qrViewModel = qrViewModel,
+                            translateViewModel = translateViewModel,
+                            shareViewModel = shareViewModel,
+                            toolsViewModel = toolsViewModel,
+                            toolsLabViewModel = toolsLabViewModel,
+                            onNavigateTop = { dest, text -> navigateToTop(dest, text) }
+                        )
+                    }
+                }
+            }
+        } else {
+            Scaffold(
+                contentWindowInsets = WindowInsets.safeDrawing,
+                bottomBar = {
+                    NavigationBar(
+                        windowInsets = WindowInsets.navigationBars,
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        TopDestination.entries.forEach { dest ->
+                            val selected = selectedTab == dest
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateToTop(dest) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.label
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = dest.label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                ),
+                                modifier = Modifier.testTag(dest.testTag)
+                            )
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    ToolCutsNavHost(
+                        navController = navController,
+                        hubViewModel = hubViewModel,
+                        castViewModel = castViewModel,
+                        qrViewModel = qrViewModel,
+                        translateViewModel = translateViewModel,
+                        shareViewModel = shareViewModel,
+                        toolsViewModel = toolsViewModel,
+                        toolsLabViewModel = toolsLabViewModel,
+                        onNavigateTop = { dest, text -> navigateToTop(dest, text) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolCutsNavHost(
+    navController: androidx.navigation.NavHostController,
+    hubViewModel: HubViewModel,
+    castViewModel: CastViewModel,
+    qrViewModel: QrViewModel,
+    translateViewModel: TranslateViewModel,
+    shareViewModel: ShareViewModel,
+    toolsViewModel: ToolsViewModel,
+    toolsLabViewModel: ToolsLabViewModel,
+    onNavigateTop: (TopDestination, String) -> Unit
+) {
+    NavHost(
+        navController = navController,
+        startDestination = AppRoute.Hub
+    ) {
+        composable<AppRoute.Hub> {
+            HubScreen(
+                viewModel = hubViewModel,
+                onNavigate = { dest -> onNavigateTop(dest, "") }
+            )
+        }
+        composable<AppRoute.Cast> {
+            CastScreen(viewModel = castViewModel)
+        }
+        composable<AppRoute.Qr> {
+            QrScreen(
+                viewModel = qrViewModel,
+                onTranslateText = { text -> onNavigateTop(TopDestination.TRANSLATE, text) }
+            )
+        }
+        composable<AppRoute.Translate> { backStackEntry ->
+            val args = backStackEntry.toRoute<AppRoute.Translate>()
+            TranslateScreen(
+                viewModel = translateViewModel,
+                initialText = args.initialText
+            )
+        }
+        composable<AppRoute.Share> {
+            ShareScreen(viewModel = shareViewModel)
+        }
+        composable<AppRoute.Tools> {
+            ToolsScreen(
+                viewModel = toolsViewModel,
+                labViewModel = toolsLabViewModel,
+                onTranslateText = { text -> onNavigateTop(TopDestination.TRANSLATE, text) }
+            )
+        }
+    }
+}
