@@ -66,3 +66,12 @@ jobs:
         with:
           files: app/build/outputs/apk/debug/app-debug.apk
           generate_release_notes: true
+
+      - name: Publish APK to GitHub Release (on main/master push)
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: ToolCuts Raft Build #${{ github.run_number }}
+          files: app/build/outputs/apk/debug/app-debug.apk
+          generate_release_notes: true
