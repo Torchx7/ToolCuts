@@ -1,11 +1,26 @@
 package com.example.ui.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,34 +39,61 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.SignalGreen
+import kotlinx.coroutines.delay
 
 @Composable
 fun ToolCutsLogoMark(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp
 ) {
+    var targetSpin by remember { mutableFloatStateOf(0f) }
+    val spinAngle by animateFloatAsState(
+        targetValue = targetSpin,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "logo_spin"
+    )
+
     Surface(
-        modifier = modifier.size(size),
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { targetSpin += 360f },
         shape = RoundedCornerShape(12.dp),
         color = Color(0xFF121212),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.size(size * 0.78f)) {
+            Canvas(
+                modifier = Modifier
+                    .size(size * 0.78f)
+                    .graphicsLayer { rotationZ = spinAngle }
+            ) {
                 val w = this.size.width
                 val h = this.size.height
                 rotate(-45f, pivot = Offset(w / 2f, h / 2f)) {
@@ -105,9 +147,22 @@ fun PrecisionCard(
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     )
     if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val isPressed by interactionSource.collectIsPressedAsState()
+        val pressScale by animateFloatAsState(
+            targetValue = if (isPressed) 0.965f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "card_press_scale"
+        )
         Card(
             onClick = onClick,
-            modifier = modifier.fillMaxWidth(),
+            interactionSource = interactionSource,
+            modifier = modifier
+                .fillMaxWidth()
+                .scale(pressScale),
             shape = MaterialTheme.shapes.medium,
             colors = colors,
             border = BorderStroke(1.dp, borderColor),
@@ -121,6 +176,33 @@ fun PrecisionCard(
             border = BorderStroke(1.dp, borderColor),
             content = content
         )
+    }
+}
+
+@Composable
+fun AnimatedStaggerReveal(
+    delayMillis: Int = 0,
+    content: @Composable () -> Unit
+) {
+    var visible by remember { mutableStateOf(delayMillis == 0) }
+    LaunchedEffect(delayMillis) {
+        if (delayMillis > 0) {
+            delay(delayMillis.toLong())
+            visible = true
+        }
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(animationSpec = tween(260, easing = FastOutSlowInEasing)) +
+            slideInVertically(
+                initialOffsetY = { it / 8 },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+    ) {
+        content()
     }
 }
 
@@ -165,6 +247,26 @@ fun StatusPill(
     modifier: Modifier = Modifier
 ) {
     val dotColor = if (isActive) SignalGreen else MaterialTheme.colorScheme.primary
+    val pulseTransition = rememberInfiniteTransition(label = "status_pill_pulse")
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dot_scale"
+    )
+    val pulseAlpha by pulseTransition.animateFloat(
+        initialValue = 0.65f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dot_alpha"
+    )
+
     Surface(
         modifier = modifier,
         shape = CircleShape,
@@ -179,6 +281,8 @@ fun StatusPill(
             Box(
                 modifier = Modifier
                     .size(8.dp)
+                    .scale(if (isActive) pulseScale else 1f)
+                    .alpha(if (isActive) pulseAlpha else 1f)
                     .clip(CircleShape)
                     .background(dotColor)
             )

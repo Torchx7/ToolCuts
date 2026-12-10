@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,11 +38,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -49,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.UpdateCheckState
+import com.example.ui.components.AnimatedStaggerReveal
 import com.example.ui.components.AppUpdateCenterCard
 import com.example.ui.components.PrecisionCard
 import com.example.ui.components.SectionHeader
@@ -196,13 +204,29 @@ fun HubScreen(
                             )
                         }
                     }
+                    var refreshSpin by remember { mutableFloatStateOf(0f) }
+                    val refreshAngle by animateFloatAsState(
+                        targetValue = refreshSpin,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessLow
+                        ),
+                        label = "hub_refresh_spin"
+                    )
                     IconButton(
-                        onClick = { viewModel.refreshNetwork() },
+                        onClick = {
+                            refreshSpin += 360f
+                            viewModel.refreshNetwork()
+                        },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("hub_refresh_network")
                     ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh network status")
+                        Icon(
+                            Icons.Filled.Refresh,
+                            contentDescription = "Refresh network status",
+                            modifier = Modifier.graphicsLayer { rotationZ = refreshAngle }
+                        )
                     }
                 }
             }
@@ -216,64 +240,66 @@ fun HubScreen(
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+            AnimatedStaggerReveal(delayMillis = 70) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        HubToolTile(
+                            title = "Screen & Media Cast",
+                            description = "Mirror screen, stream video/photos to Smart TVs & browsers",
+                            icon = Icons.Filled.Cast,
+                            badge = "DLNA • Mirror",
+                            testTag = "hub_tile_cast",
+                            onClick = { onNavigate(TopDestination.CAST) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        HubToolTile(
+                            title = "QR & Barcode",
+                            description = "Live CameraX scanner, photo scan, Wi-Fi QR generator",
+                            icon = Icons.Filled.QrCodeScanner,
+                            badge = "${stats.qrCount} saved",
+                            testTag = "hub_tile_qr",
+                            onClick = { onNavigate(TopDestination.QR) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        HubToolTile(
+                            title = "Google Translate",
+                            description = "59+ languages, auto-detect, voice & offline models",
+                            icon = Icons.Filled.Translate,
+                            badge = "${stats.translationCount} saved",
+                            testTag = "hub_tile_translate",
+                            onClick = { onNavigate(TopDestination.TRANSLATE) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        HubToolTile(
+                            title = "Fast File Share",
+                            description = "Wi-Fi QR drop, two-way browser upload & Bluetooth",
+                            icon = Icons.Filled.Share,
+                            badge = "${stats.transferCount} logs",
+                            testTag = "hub_tile_share",
+                            onClick = { onNavigate(TopDestination.SHARE) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
                     HubToolTile(
-                        title = "Screen & Media Cast",
-                        description = "Mirror screen, stream video/photos to Smart TVs & browsers",
-                        icon = Icons.Filled.Cast,
-                        badge = "DLNA • Mirror",
-                        testTag = "hub_tile_cast",
-                        onClick = { onNavigate(TopDestination.CAST) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    HubToolTile(
-                        title = "QR & Barcode",
-                        description = "Live CameraX scanner, photo scan, Wi-Fi QR generator",
-                        icon = Icons.Filled.QrCodeScanner,
-                        badge = "${stats.qrCount} saved",
-                        testTag = "hub_tile_qr",
-                        onClick = { onNavigate(TopDestination.QR) },
-                        modifier = Modifier.weight(1f)
+                        title = "ToolCuts Utility Lab",
+                        description = "Internet Speed Test • Network Diagnostic & Explainer • OCR & PDF Scanner • Image Compressor • dB Meter & Tone • LAN Scan & WoL • Compass & GPS • Password, Hash & Stopwatch • Torch & Level",
+                        icon = Icons.Filled.Build,
+                        badge = "15 Built-In Tools",
+                        testTag = "hub_tile_tools",
+                        onClick = { onNavigate(TopDestination.TOOLS) },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    HubToolTile(
-                        title = "Google Translate",
-                        description = "59+ languages, auto-detect, voice & offline models",
-                        icon = Icons.Filled.Translate,
-                        badge = "${stats.translationCount} saved",
-                        testTag = "hub_tile_translate",
-                        onClick = { onNavigate(TopDestination.TRANSLATE) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    HubToolTile(
-                        title = "Fast File Share",
-                        description = "Wi-Fi QR drop, two-way browser upload & Bluetooth",
-                        icon = Icons.Filled.Share,
-                        badge = "${stats.transferCount} logs",
-                        testTag = "hub_tile_share",
-                        onClick = { onNavigate(TopDestination.SHARE) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                HubToolTile(
-                    title = "ToolCuts Utility Lab",
-                    description = "Internet Speed Test • Network Diagnostic & Explainer • OCR & PDF Scanner • Image Compressor • dB Meter & Tone • LAN Scan & WoL • Compass & GPS • Password, Hash & Stopwatch • Torch & Level",
-                    icon = Icons.Filled.Build,
-                    badge = "15 Built-In Tools",
-                    testTag = "hub_tile_tools",
-                    onClick = { onNavigate(TopDestination.TOOLS) },
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
 

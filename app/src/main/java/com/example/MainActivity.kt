@@ -4,6 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -32,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -186,6 +195,14 @@ fun ToolCutsRootApp(
                     ) {
                         TopDestination.entries.forEach { dest ->
                             val selected = selectedTab == dest
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (selected) 1.18f else 1.0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                label = "rail_icon_scale_${dest.name}"
+                            )
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = {
@@ -195,7 +212,8 @@ fun ToolCutsRootApp(
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label
+                                        contentDescription = dest.label,
+                                        modifier = Modifier.scale(iconScale)
                                     )
                                 },
                                 label = { Text(dest.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -237,6 +255,14 @@ fun ToolCutsRootApp(
                     ) {
                         TopDestination.entries.forEach { dest ->
                             val selected = selectedTab == dest
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (selected) 1.18f else 1.0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                label = "nav_icon_scale_${dest.name}"
+                            )
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
@@ -246,7 +272,8 @@ fun ToolCutsRootApp(
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label
+                                        contentDescription = dest.label,
+                                        modifier = Modifier.scale(iconScale)
                                     )
                                 },
                                 label = {
@@ -304,7 +331,21 @@ private fun ToolCutsNavHost(
 ) {
     NavHost(
         navController = navController,
-        startDestination = AppRoute.Hub
+        startDestination = AppRoute.Hub,
+        enterTransition = {
+            fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = FastOutSlowInEasing))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(150))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = FastOutSlowInEasing))
+        },
+        popExitTransition = {
+            fadeOut(animationSpec = tween(150))
+        }
     ) {
         composable<AppRoute.Hub> {
             HubScreen(
