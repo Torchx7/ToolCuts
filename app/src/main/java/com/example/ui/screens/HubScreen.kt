@@ -48,10 +48,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.core.UpdateCheckState
+import com.example.ui.components.AppUpdateCenterCard
 import com.example.ui.components.PrecisionCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.components.ToolCutsLogoMark
+import com.example.ui.components.UpdateAvailableBanner
 import com.example.ui.navigation.TopDestination
 import com.example.ui.theme.ThemePreference
 import com.example.ui.viewmodel.HubViewModel
@@ -66,6 +69,7 @@ fun HubScreen(
     val net by viewModel.networkSnapshot.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val serverStatus by viewModel.serverStatus.collectAsStateWithLifecycle()
+    val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = modifier
@@ -139,6 +143,22 @@ fun HubScreen(
                         }
                     }
                 }
+            }
+        }
+
+        val showUpdateBanner = updateUiState.checkState is UpdateCheckState.UpdateAvailable ||
+            updateUiState.checkState is UpdateCheckState.PlayUpdateAvailable ||
+            updateUiState.checkState is UpdateCheckState.PlayDownloadedReadyToInstall
+        if (showUpdateBanner) {
+            item {
+                val bannerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                    contract = androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()
+                ) {}
+                UpdateAvailableBanner(
+                    checkState = updateUiState.checkState,
+                    onTriggerPlayUpdate = { viewModel.startPlayInAppUpdate(bannerLauncher) },
+                    onCompletePlayUpdate = viewModel::completePlayInAppUpdate
+                )
             }
         }
 
@@ -280,6 +300,23 @@ fun HubScreen(
                     )
                 }
             }
+        }
+
+        item {
+            SectionHeader(
+                title = "App Updates",
+                subtitle = "Check for updates in-app with one tap (no repo setup required)"
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            AppUpdateCenterCard(
+                updateState = updateUiState,
+                onSelectSourceType = viewModel::setUpdateSourceType,
+                onSourceInputChange = viewModel::setUpdateSourceInput,
+                onAutoCheckToggle = viewModel::setAutoCheckOnLaunch,
+                onCheckNow = viewModel::checkForUpdatesNow,
+                onStartPlayUpdate = viewModel::startPlayInAppUpdate,
+                onCompletePlayUpdate = viewModel::completePlayInAppUpdate
+            )
         }
     }
 }

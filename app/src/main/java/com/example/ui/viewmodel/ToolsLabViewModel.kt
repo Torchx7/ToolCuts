@@ -73,6 +73,7 @@ data class ToolsLabUiState(
     // Internet Speed Test
     val speedTest: SpeedTestProgress = SpeedTestProgress(),
     val speedTestHistory: List<SpeedTestRecord> = emptyList(),
+    val speedTestDoomTrigger: Int = 0,
     // Network Diagnostic & Explanation Tool
     val isRunningDiagnostics: Boolean = false,
     val diagnosticReport: NetworkDiagnosticReport? = null,
@@ -287,6 +288,9 @@ class ToolsLabViewModel(application: Application) : AndroidViewModel(application
     fun startSpeedTest() {
         speedTestJob?.cancel()
         refreshNetwork()
+        _uiState.value = _uiState.value.copy(
+            speedTestDoomTrigger = _uiState.value.speedTestDoomTrigger + 1
+        )
         val transport = _uiState.value.networkSnapshot.transportLabel
         speedTestJob = viewModelScope.launch {
             SpeedTestEngine.runTest().collect { progress ->

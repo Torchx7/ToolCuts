@@ -24,7 +24,12 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -39,6 +44,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.ui.components.CastFlameFlashOverlay
+import com.example.ui.components.DoomSpeedFlashOverlay
+import com.example.ui.components.ToolCutsIntroOverlay
 import com.example.ui.components.ToolCutsLogoMark
 import com.example.ui.navigation.AppRoute
 import com.example.ui.navigation.TopDestination
@@ -63,10 +71,50 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val hubViewModel: HubViewModel = viewModel()
+            val toolsLabViewModel: ToolsLabViewModel = viewModel()
             val themePreference by hubViewModel.themePreference.collectAsStateWithLifecycle()
+            val labState by toolsLabViewModel.uiState.collectAsStateWithLifecycle()
+            var showIntro by rememberSaveable { mutableStateOf(true) }
+            var lastHandledDoomTrigger by rememberSaveable { mutableIntStateOf(0) }
+            var showDoomFlash by rememberSaveable { mutableStateOf(false) }
+            var castFlameTrigger by rememberSaveable { mutableIntStateOf(0) }
+            var showCastFlameFlash by rememberSaveable { mutableStateOf(false) }
+
+            LaunchedEffect(labState.speedTestDoomTrigger) {
+                if (labState.speedTestDoomTrigger > lastHandledDoomTrigger) {
+                    lastHandledDoomTrigger = labState.speedTestDoomTrigger
+                    showDoomFlash = true
+                }
+            }
 
             ToolCutsTheme(themePreference = themePreference) {
-                ToolCutsRootApp(hubViewModel = hubViewModel)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    ToolCutsRootApp(
+                        hubViewModel = hubViewModel,
+                        toolsLabViewModel = toolsLabViewModel,
+                        onCastTabClicked = {
+                            castFlameTrigger += 1
+                            showCastFlameFlash = true
+                        }
+                    )
+                    if (showDoomFlash) {
+                        DoomSpeedFlashOverlay(
+                            triggerKey = lastHandledDoomTrigger,
+                            onFinished = { showDoomFlash = false }
+                        )
+                    }
+                    if (showCastFlameFlash) {
+                        CastFlameFlashOverlay(
+                            triggerKey = castFlameTrigger,
+                            onFinished = { showCastFlameFlash = false }
+                        )
+                    }
+                    if (showIntro) {
+                        ToolCutsIntroOverlay(
+                            onFinished = { showIntro = false }
+                        )
+                    }
+                }
             }
         }
     }
@@ -80,7 +128,8 @@ fun ToolCutsRootApp(
     translateViewModel: TranslateViewModel = viewModel(),
     shareViewModel: ShareViewModel = viewModel(),
     toolsViewModel: ToolsViewModel = viewModel(),
-    toolsLabViewModel: ToolsLabViewModel = viewModel()
+    toolsLabViewModel: ToolsLabViewModel = viewModel(),
+    onCastTabClicked: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -139,7 +188,10 @@ fun ToolCutsRootApp(
                             val selected = selectedTab == dest
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = { navigateToTop(dest) },
+                                onClick = {
+                                    if (dest == TopDestination.CAST) onCastTabClicked()
+                                    navigateToTop(dest)
+                                },
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
@@ -187,7 +239,10 @@ fun ToolCutsRootApp(
                             val selected = selectedTab == dest
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { navigateToTop(dest) },
+                                onClick = {
+                                    if (dest == TopDestination.CAST) onCastTabClicked()
+                                    navigateToTop(dest)
+                                },
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,

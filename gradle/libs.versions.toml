@@ -46,6 +46,7 @@ mlkitLanguageId = "17.0.6"
 mlkitTextRecognition = "16.0.1"
 zxingCore = "3.5.3"
 kotlinxSerializationJson = "1.8.0"
+playAppUpdate = "2.1.0"
 
 
 [libraries]
@@ -106,6 +107,8 @@ mlkit-language-id = { group = "com.google.mlkit", name = "language-id", version.
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
+play-app-update = { group = "com.google.android.play", name = "app-update", version.ref = "playAppUpdate" }
+play-app-update-ktx = { group = "com.google.android.play", name = "app-update-ktx", version.ref = "playAppUpdate" }
 
 
 [plugins]
