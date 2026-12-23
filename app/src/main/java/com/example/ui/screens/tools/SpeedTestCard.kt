@@ -3,31 +3,46 @@ package com.example.ui.screens.tools
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,16 +51,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.core.SpeedTestEngine
 import com.example.core.SpeedTestPhase
-import com.example.core.SpeedTestProgress
+import com.example.core.SpeedTestServer
 import com.example.ui.components.PrecisionCard
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.CrimsonBright
@@ -60,6 +77,7 @@ import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.sin
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SpeedTestCard(
     labState: ToolsLabUiState,
@@ -99,7 +117,7 @@ fun SpeedTestCard(
                 .fillMaxWidth()
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -134,6 +152,43 @@ fun SpeedTestCard(
                 )
             }
 
+            // Server selector + Quick mode toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SpeedTestServer.entries.forEach { server ->
+                    FilterChip(
+                        selected = labState.selectedSpeedServer == server,
+                        enabled = !isRunning,
+                        onClick = { labViewModel.setSpeedServer(server) },
+                        label = { Text(server.shortLabel, maxLines = 1, softWrap = false) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.testTag("speed_server_${server.name.lowercase()}")
+                    )
+                }
+                FilterChip(
+                    selected = labState.quickSpeedTestMode,
+                    enabled = !isRunning,
+                    onClick = { labViewModel.toggleQuickSpeedMode() },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.Bolt,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Quick", maxLines = 1, softWrap = false) },
+                    modifier = Modifier.testTag("speed_quick_mode")
+                )
+            }
+
             // Main Material 3 Radial Speedometer Gauge
             MainSpeedometerGauge(
                 fraction = animatedFraction,
@@ -147,6 +202,14 @@ fun SpeedTestCard(
                     progress = { st.phaseProgress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
                     color = if (st.phase == SpeedTestPhase.UPLOAD) EmberOrange else MaterialTheme.colorScheme.primary
+                )
+            }
+
+            // Live Download / Upload Sparkline
+            if (st.downloadSamples.size >= 2 || st.uploadSamples.size >= 2) {
+                SpeedSparklineBox(
+                    downloadSamples = st.downloadSamples,
+                    uploadSamples = st.uploadSamples
                 )
             }
 
@@ -198,7 +261,7 @@ fun SpeedTestCard(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Text(
-                        text = "Ping Latency: ${st.pingMs.toInt()} ms  •  Jitter: ${String.format(Locale.US, "%.1f", st.jitterMs)} ms",
+                        text = "Ping: ${st.pingMs.toInt()} ms  •  Jitter: ${String.format(Locale.US, "%.1f", st.jitterMs)} ms",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -208,12 +271,96 @@ fun SpeedTestCard(
                 }
             }
 
-            st.errorMessage?.let { err ->
-                Text(
-                    text = err,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+            // Quality Rating & Real-World Download Time Estimator
+            if (st.phase == SpeedTestPhase.COMPLETE && st.downloadMbps > 0f) {
+                val quality = SpeedTestEngine.evaluateQuality(
+                    downloadMbps = st.downloadMbps,
+                    uploadMbps = st.uploadMbps,
+                    pingMs = st.pingMs,
+                    jitterMs = st.jitterMs
                 )
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, SignalGreen.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                    tint = SignalGreen,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Quality: ${quality.grade}",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = SignalGreen
+                                )
+                            }
+                            Text(
+                                text = "100 MB: ${SpeedTestEngine.formatEstimatedDownloadTime(100.0, st.downloadMbps)}  •  1 GB: ${SpeedTestEngine.formatEstimatedDownloadTime(1024.0, st.downloadMbps)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = quality.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ReadinessBadge("4K Video", quality.supports4k)
+                            ReadinessBadge("HD Calls", quality.supportsHdCalls)
+                            ReadinessBadge("Gaming", quality.supportsLowPingGaming)
+                        }
+                    }
+                }
+            }
+
+            st.errorMessage?.let { err ->
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Filled.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
             Button(
@@ -240,11 +387,29 @@ fun SpeedTestCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "Recent Speed Runs",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Recent Speed Runs (${labState.speedTestHistory.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        IconButton(
+                            onClick = { labViewModel.clearSpeedTestHistory() },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("speed_clear_history")
+                        ) {
+                            Icon(
+                                Icons.Filled.DeleteSweep,
+                                contentDescription = "Clear speed test history",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                     labState.speedTestHistory.forEach { rec ->
                         Surface(
                             shape = MaterialTheme.shapes.small,
@@ -259,18 +424,102 @@ fun SpeedTestCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${rec.transportLabel} • ↓ ${formatMbps(rec.downloadMbps)}  ↑ ${formatMbps(rec.uploadMbps)} Mbps",
-                                    style = MaterialTheme.typography.labelSmall
+                                    text = "${rec.transportLabel} • ↓ ${formatMbps(rec.downloadMbps)}  ↑ ${formatMbps(rec.uploadMbps)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = "Ping ${rec.pingMs.toInt()}ms • Jit ${String.format(Locale.US, "%.1f", rec.jitterMs)}ms",
+                                    text = "${rec.pingMs.toInt()}ms • ${rec.serverLabel}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadinessBadge(label: String, ready: Boolean) {
+    val tint = if (ready) SignalGreen else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        shape = MaterialTheme.shapes.extraSmall,
+        color = if (ready) SignalGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Text(
+            text = if (ready) "✓ $label" else "• $label",
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun SpeedSparklineBox(
+    downloadSamples: List<Float>,
+    uploadSamples: List<Float>
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Live Throughput Curve", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("● DL", style = MaterialTheme.typography.labelSmall, color = CrimsonPrimary)
+                    Text("● UL", style = MaterialTheme.typography.labelSmall, color = EmberOrange)
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                val maxVal = maxOf(
+                    downloadSamples.maxOrNull() ?: 1f,
+                    uploadSamples.maxOrNull() ?: 1f,
+                    1f
+                ) * 1.15f
+
+                // Baseline grid lines
+                val gridColor = Color(0xFF2B2B36)
+                drawLine(gridColor, Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), 1.dp.toPx())
+                drawLine(gridColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+
+                fun drawSeries(samples: List<Float>, color: Color) {
+                    if (samples.size < 2) return
+                    val path = Path()
+                    val stepX = size.width / (samples.size - 1).coerceAtLeast(1)
+                    samples.forEachIndexed { idx, value ->
+                        val x = idx * stepX
+                        val y = size.height - ((value / maxVal).coerceIn(0f, 1f) * (size.height - 4.dp.toPx())) - 2.dp.toPx()
+                        if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    drawPath(
+                        path = path,
+                        color = color,
+                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                }
+
+                drawSeries(downloadSamples, CrimsonPrimary)
+                drawSeries(uploadSamples, EmberOrange)
             }
         }
     }
@@ -292,7 +541,7 @@ private fun MainSpeedometerGauge(
     }
 
     Box(
-        modifier = Modifier.size(220.dp),
+        modifier = Modifier.size(214.dp),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -303,7 +552,6 @@ private fun MainSpeedometerGauge(
             val startAngle = 150f
             val sweepTotal = 240f
 
-            // Background track arc
             drawArc(
                 color = trackColor,
                 startAngle = startAngle,
@@ -314,7 +562,6 @@ private fun MainSpeedometerGauge(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
 
-            // Active progress arc
             val activeSweep = (sweepTotal * fraction).coerceIn(0f, sweepTotal)
             if (activeSweep > 1f) {
                 drawArc(
@@ -328,7 +575,6 @@ private fun MainSpeedometerGauge(
                 )
             }
 
-            // Precision tick marks
             val center = Offset(size.width / 2f, size.height / 2f)
             val tickOuter = arcSize.width / 2f - strokePx * 0.85f
             val tickInner = tickOuter - 8.dp.toPx()
@@ -348,7 +594,6 @@ private fun MainSpeedometerGauge(
                 )
             }
 
-            // Needle tip marker dot
             val needleRad = (startAngle + activeSweep) * (PI / 180.0)
             val markerRadius = arcSize.width / 2f
             val mx = center.x + (markerRadius * cos(needleRad)).toFloat()
@@ -375,7 +620,9 @@ private fun MainSpeedometerGauge(
             Text(
                 text = phaseLabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
@@ -470,7 +717,6 @@ private fun MiniMetricGaugeCard(
 
 private fun mbpsToGaugeFraction(mbps: Float): Float {
     if (mbps <= 0f) return 0f
-    // Logarithmic scale mapping 0..1000 Mbps smoothly across the 240-deg arc
     val normalized = ln(1.0 + mbps.toDouble()) / ln(1001.0)
     return normalized.toFloat().coerceIn(0f, 1f)
 }

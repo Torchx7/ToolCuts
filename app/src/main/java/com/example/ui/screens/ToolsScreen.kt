@@ -21,12 +21,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.components.SectionHeader
 import com.example.ui.screens.tools.AudioToolsCard
 import com.example.ui.screens.tools.CompassGpsCard
+import com.example.ui.screens.tools.DeviceAndDevToolsCard
+import com.example.ui.screens.tools.ExifAndNfcCards
 import com.example.ui.screens.tools.HardwareAndUnitCard
 import com.example.ui.screens.tools.NetworkDiagnosticCard
 import com.example.ui.screens.tools.NetworkPlusToolsCard
 import com.example.ui.screens.tools.OcrAndPdfToolsCard
+import com.example.ui.screens.tools.RegexAndMarkdownCards
 import com.example.ui.screens.tools.SecurityTimerCard
 import com.example.ui.screens.tools.SpeedTestCard
+import com.example.ui.screens.tools.WifiAnalyzerCard
 import com.example.ui.viewmodel.ToolCategoryFilter
 import com.example.ui.viewmodel.ToolsLabViewModel
 import com.example.ui.viewmodel.ToolsViewModel
@@ -58,7 +62,7 @@ fun ToolsScreen(
         item {
             SectionHeader(
                 title = "ToolCuts Utility Lab",
-                subtitle = "Speed Test, Diagnostics & Explainer, OCR, PDF, Audio dB, LAN/WoL & Hardware"
+                subtitle = "Speed Test, Wi-Fi Analyzer, Diagnostics, OCR/PDF, EXIF, Audio, LAN, Regex, Markdown, NFC & Dev"
             )
         }
 
@@ -150,6 +154,42 @@ fun ToolsScreen(
                 HardwareAndUnitCard(
                     uiState = uiState,
                     viewModel = viewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.DEVICE_DEV) {
+            item {
+                DeviceAndDevToolsCard(
+                    labState = labState,
+                    labViewModel = labViewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.WIFI_ANALYZER || filter == ToolCategoryFilter.NETWORK) {
+            item {
+                WifiAnalyzerCard(
+                    labState = labState,
+                    labViewModel = labViewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.PRO_LAB || filter == ToolCategoryFilter.OCR_PDF) {
+            item {
+                ExifAndNfcCards(
+                    labState = labState,
+                    labViewModel = labViewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.PRO_LAB || filter == ToolCategoryFilter.DEVICE_DEV) {
+            item {
+                RegexAndMarkdownCards(
+                    labState = labState,
+                    labViewModel = labViewModel
                 )
             }
         }

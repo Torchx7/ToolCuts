@@ -1,9 +1,15 @@
 package com.example
 
+import android.app.PendingIntent
+import android.content.Intent
+import android.nfc.NfcAdapter
+import android.nfc.Tag
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -75,12 +81,32 @@ import com.example.ui.viewmodel.ToolsViewModel
 import com.example.ui.viewmodel.TranslateViewModel
 
 class MainActivity : ComponentActivity() {
+    private val toolsLabViewModel: ToolsLabViewModel by viewModels()
+    private var nfcAdapter: NfcAdapter? = null
+    private var nfcPendingIntent: PendingIntent? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        nfcAdapter = runCatching { NfcAdapter.getDefaultAdapter(this) }.getOrNull()
+        val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            PendingIntent.FLAG_MUTABLE
+        } else {
+            0
+        }
+        nfcPendingIntent = runCatching {
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                piFlags
+            )
+        }.getOrNull()
+
+        handleNfcIntent(intent)
+
         setContent {
             val hubViewModel: HubViewModel = viewModel()
-            val toolsLabViewModel: ToolsLabViewModel = viewModel()
             val themePreference by hubViewModel.themePreference.collectAsStateWithLifecycle()
             val labState by toolsLabViewModel.uiState.collectAsStateWithLifecycle()
             var showIntro by rememberSaveable { mutableStateOf(true) }
@@ -124,6 +150,45 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val adapter = nfcAdapter
+        val pi = nfcPendingIntent
+        if (adapter != null && pi != null && runCatching { adapter.isEnabled }.getOrDefault(false)) {
+            runCatching { adapter.enableForegroundDispatch(this, pi, null, null) }
+        }
+        toolsLabViewModel.refreshNfcAvailability()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        runCatching { nfcAdapter?.disableForegroundDispatch(this) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNfcIntent(intent)
+    }
+
+    private fun handleNfcIntent(intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action == NfcAdapter.ACTION_TAG_DISCOVERED ||
+            action == NfcAdapter.ACTION_NDEF_DISCOVERED ||
+            action == NfcAdapter.ACTION_TECH_DISCOVERED
+        ) {
+            val tag: Tag? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG)
+            }
+            if (tag != null) {
+                toolsLabViewModel.onNfcTagDiscovered(tag)
             }
         }
     }

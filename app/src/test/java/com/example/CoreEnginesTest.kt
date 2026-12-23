@@ -1,10 +1,18 @@
 package com.example
 
+import com.example.core.DevAndDeviceUtils
+import com.example.core.MarkdownBlock
 import com.example.core.NetworkDiagnosticEngine
 import com.example.core.NetworkLanTools
 import com.example.core.NetworkUtils
+import com.example.core.NfcTagHelper
+import com.example.core.ProToolsUtils
 import com.example.core.SecurityToolsUtils
 import com.example.core.SpeedTestEngine
+import com.example.core.SpeedTestServer
+import com.example.core.WifiAccessPoint
+import com.example.core.WifiAnalyzerEngine
+import com.example.core.WifiBand
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -70,8 +78,9 @@ class CoreEnginesTest {
             ) { _, _ -> }
             assertEquals(0L, result.bytesTransferred)
             assertNotNull(result.errorMessage)
-            assertTrue(result.errorMessage!!.contains("403"))
-            assertFalse("Error must not leak raw URL", result.errorMessage!!.startsWith("http"))
+            val errMsg = result.errorMessage.orEmpty()
+            assertTrue(errMsg.contains("403"))
+            assertFalse("Error must not leak raw URL", errMsg.startsWith("http"))
         } finally {
             server.stop(0)
         }
@@ -209,5 +218,169 @@ class CoreEnginesTest {
             64,
             SecurityToolsUtils.generatePassword(200, true, false, false, false).password.length
         )
+    }
+
+    @Test
+    fun `SpeedTestEngine orders endpoints, evaluates quality, and formats download ETAs`() {
+        val autoOrder = SpeedTestEngine.orderedEndpointsFor(SpeedTestServer.AUTO)
+        assertEquals(4, autoOrder.size)
+        assertTrue(autoOrder.first().first.contains("cloudflare.com"))
+        assertTrue(autoOrder.first().first.contains("bytes=10000000"))
+
+        val ovhOrder = SpeedTestEngine.orderedEndpointsFor(SpeedTestServer.OVH)
+        assertEquals(4, ovhOrder.size)
+        assertTrue(ovhOrder.first().first.contains("ovh.net"))
+
+        val cacheFlyOrder = SpeedTestEngine.orderedEndpointsFor(SpeedTestServer.CACHEFLY)
+        assertTrue(cacheFlyOrder.first().first.contains("cachefly.net"))
+
+        val excellent = SpeedTestEngine.evaluateQuality(150f, 40f, 18f, 3f)
+        assertEquals("Excellent", excellent.grade)
+        assertTrue(excellent.supports4k)
+        assertTrue(excellent.supportsHdCalls)
+        assertTrue(excellent.supportsLowPingGaming)
+
+        val great = SpeedTestEngine.evaluateQuality(50f, 10f, 45f, 10f)
+        assertEquals("Great", great.grade)
+        assertTrue(great.supports4k)
+
+        val good = SpeedTestEngine.evaluateQuality(20f, 3f, 80f, 20f)
+        assertEquals("Good", good.grade)
+        assertFalse(good.supports4k)
+        assertTrue(good.supportsHdCalls)
+        assertFalse(good.supportsLowPingGaming)
+
+        val fair = SpeedTestEngine.evaluateQuality(8f, 1f, 90f, 40f)
+        assertEquals("Fair", fair.grade)
+        assertFalse(fair.supportsHdCalls)
+
+        val slow = SpeedTestEngine.evaluateQuality(2f, 0.5f, 120f, 50f)
+        assertEquals("Slow", slow.grade)
+
+        assertEquals("—", SpeedTestEngine.formatEstimatedDownloadTime(100.0, 0f))
+        assertEquals("< 1s", SpeedTestEngine.formatEstimatedDownloadTime(1.0, 100f))
+        assertEquals("8s", SpeedTestEngine.formatEstimatedDownloadTime(100.0, 100f))
+        assertEquals("1m 20s", SpeedTestEngine.formatEstimatedDownloadTime(100.0, 10f))
+        assertEquals("2h 13m", SpeedTestEngine.formatEstimatedDownloadTime(1000.0, 1f))
+    }
+
+    @Test
+    fun `DevAndDeviceUtils calculateSubnet handles standard, point-to-point, host, and invalid CIDRs`() {
+        val lan = DevAndDeviceUtils.calculateSubnet("192.168.1.10/24").getOrThrow()
+        assertEquals("192.168.1.0", lan.networkAddress)
+        assertEquals("192.168.1.255", lan.broadcastAddress)
+        assertEquals("255.255.255.0", lan.subnetMask)
+        assertEquals("0.0.0.255", lan.wildcardMask)
+        assertEquals("192.168.1.1", lan.firstUsableHost)
+        assertEquals("192.168.1.254", lan.lastUsableHost)
+        assertEquals(256L, lan.totalAddresses)
+        assertEquals(254L, lan.usableHosts)
+        assertEquals("Class C", lan.ipClass)
+        assertTrue(lan.isPrivate)
+
+        val p2p = DevAndDeviceUtils.calculateSubnet("10.0.0.0/31").getOrThrow()
+        assertEquals(2L, p2p.usableHosts)
+        assertEquals("10.0.0.0", p2p.firstUsableHost)
+        assertEquals("10.0.0.1", p2p.lastUsableHost)
+        assertTrue(p2p.isPrivate)
+
+        val single = DevAndDeviceUtils.calculateSubnet("8.8.8.8/32").getOrThrow()
+        assertEquals(1L, single.totalAddresses)
+        assertEquals(1L, single.usableHosts)
+        assertFalse(single.isPrivate)
+
+        assertTrue(DevAndDeviceUtils.calculateSubnet("").isFailure)
+        assertTrue(DevAndDeviceUtils.calculateSubnet("192.168.1.999/24").isFailure)
+        assertTrue(DevAndDeviceUtils.calculateSubnet("192.168.1.1/33").isFailure)
+        assertTrue(DevAndDeviceUtils.calculateSubnet("not-an-ip").isFailure)
+    }
+
+    @Test
+    fun `WifiAnalyzerEngine maps frequencies to channels, bands, and recommends least crowded channel`() {
+        assertEquals(1, WifiAnalyzerEngine.frequencyToChannel(2412))
+        assertEquals(6, WifiAnalyzerEngine.frequencyToChannel(2437))
+        assertEquals(11, WifiAnalyzerEngine.frequencyToChannel(2462))
+        assertEquals(14, WifiAnalyzerEngine.frequencyToChannel(2484))
+        assertEquals(36, WifiAnalyzerEngine.frequencyToChannel(5180))
+        assertEquals(WifiBand.BAND_2_4, WifiAnalyzerEngine.frequencyToBand(2437))
+        assertEquals(WifiBand.BAND_5, WifiAnalyzerEngine.frequencyToBand(5180))
+        assertEquals(WifiBand.BAND_6, WifiAnalyzerEngine.frequencyToBand(5975))
+        assertEquals("Excellent", WifiAnalyzerEngine.signalQualityLabel(-45))
+        assertEquals("Weak", WifiAnalyzerEngine.signalQualityLabel(-88))
+
+        val crowdedAps = listOf(
+            WifiAccessPoint("BusyA", "01", -42, 2412, 1, WifiBand.BAND_2_4, "WPA2"),
+            WifiAccessPoint("BusyB", "02", -48, 2412, 1, WifiBand.BAND_2_4, "WPA2"),
+            WifiAccessPoint("BusyC", "03", -52, 2437, 6, WifiBand.BAND_2_4, "WPA2"),
+            WifiAccessPoint("Clean5", "04", -60, 5180, 36, WifiBand.BAND_5, "WPA3")
+        )
+        val (loads, best24, pair) = WifiAnalyzerEngine.computeChannelAnalysis(crowdedAps, 1, WifiBand.BAND_2_4)
+        assertEquals(13, loads.size)
+        assertEquals(11, best24)
+        assertNotNull(pair.first)
+        assertTrue(pair.second.contains("Ch 11"))
+    }
+
+    @Test
+    fun `ProToolsUtils evaluateRegex handles presets, groups, zero-width matches, and invalid syntax`() {
+        val emailPreset = ProToolsUtils.regexPresets.first { it.label == "Email" }
+        val res = ProToolsUtils.evaluateRegex(emailPreset.pattern, emailPreset.sampleText)
+        assertNull(res.error)
+        assertEquals(2, res.matches.size)
+        assertEquals("support@toolcuts.app", res.matches.first().fullMatch)
+
+        val grouped = ProToolsUtils.evaluateRegex("""(\w+)=(\d+)""", "a=12 b=34")
+        assertNull(grouped.error)
+        assertEquals(listOf("a", "12"), grouped.matches.first().groups)
+
+        val zeroWidth = ProToolsUtils.evaluateRegex("""(?=a)""", "aba")
+        assertNull(zeroWidth.error)
+        assertEquals(2, zeroWidth.matches.size)
+
+        val bad = ProToolsUtils.evaluateRegex("""[unclosed""", "abc")
+        assertNotNull(bad.error)
+    }
+
+    @Test
+    fun `ProToolsUtils Markdown parser and HTML export escape scripts and block javascript links`() {
+        val md = """
+            # Hello <script>alert(1)</script>
+            - Item **one**
+            > Quote
+            ---
+            Bad [click](javascript:alert(1)) and good [docs](https://toolcuts.app)
+            ```kotlin
+            val x = "<b>ok</b>"
+            ```
+        """.trimIndent()
+        val blocks = ProToolsUtils.parseMarkdown(md)
+        assertTrue(blocks.any { it is MarkdownBlock.Heading && it.level == 1 })
+        assertTrue(blocks.any { it is MarkdownBlock.BulletItem })
+        assertTrue(blocks.any { it is MarkdownBlock.Quote })
+        assertTrue(blocks.any { it is MarkdownBlock.Divider })
+        assertTrue(blocks.any { it is MarkdownBlock.CodeBlock })
+
+        val html = ProToolsUtils.markdownToSafeHtmlDocument("Test", md)
+        assertFalse("Raw script tag must be escaped", html.contains("<script>"))
+        assertTrue(html.contains("&lt;script&gt;"))
+        assertFalse("javascript: href must not be rendered", html.contains("href=\"javascript:"))
+        assertTrue(html.contains("<a href=\"https://toolcuts.app\">docs</a>"))
+
+        val plain = ProToolsUtils.stripMarkdownToPlainText(md)
+        assertTrue(plain.contains("• Item one"))
+    }
+
+    @Test
+    fun `NfcTagHelper formats UIDs and constructs valid WFA WSC Wi-Fi TLV payload`() {
+        assertEquals("04:A1:2B:FF", NfcTagHelper.formatUidHex(byteArrayOf(0x04, 0xA1.toByte(), 0x2B, 0xFF.toByte())))
+        assertEquals("—", NfcTagHelper.formatUidHex(null))
+
+        val payload = NfcTagHelper.buildWifiWscPayload("RaftNet", "Secret123")
+        // Outer Credential attribute type 0x100E
+        assertEquals(0x10.toByte(), payload[0])
+        assertEquals(0x0E.toByte(), payload[1])
+        val text = String(payload, Charsets.UTF_8)
+        assertTrue(text.contains("RaftNet"))
+        assertTrue(text.contains("Secret123"))
     }
 }

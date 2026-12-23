@@ -14,6 +14,12 @@
         android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Optional NFC for reading and writing NDEF tags (URL, text, Wi-Fi) -->
+    <uses-feature
+        android:name="android.hardware.nfc"
+        android:required="false" />
+    <uses-permission android:name="android.permission.NFC" />
+
     <!-- Bluetooth for nearby device discovery & direct file sharing -->
     <uses-permission
         android:name="android.permission.BLUETOOTH"

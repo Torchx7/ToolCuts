@@ -50,7 +50,10 @@ enum class ToolCategoryFilter(val label: String) {
     NETWORK("LAN & Ping"),
     COMPASS_GPS("Compass & GPS"),
     SECURITY("Security & Timer"),
-    HARDWARE("Torch & Units")
+    HARDWARE("Torch & Units"),
+    DEVICE_DEV("Device & Dev"),
+    WIFI_ANALYZER("Wi-Fi Scan"),
+    PRO_LAB("Pro Tools")
 }
 
 data class ToolsUiState(

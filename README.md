@@ -1,6 +1,6 @@
 # ToolCuts Raft
 
-![Version](https://img.shields.io/badge/version-1.1-E11D48)
+![Version](https://img.shields.io/badge/version-1.3-E11D48)
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84)
 ![Min SDK](https://img.shields.io/badge/minSdk-24-0A0A0C)
 ![Target SDK](https://img.shields.io/badge/targetSdk-36.1-0A0A0C)
@@ -16,7 +16,7 @@
 - Live network interface card (Wi-Fi / Cellular / Ethernet, local IP, link speed, and frequency).
 - Quick-launch tiles for every module with saved record counters.
 - Theme switcher (Obsidian Black & Crimson Red default plus light/system options).
-- **App Update Center** showing the installed version (`v1.1`), installer source, and one-tap update checks.
+- **App Update Center** showing the installed version (`v1.3`), installer source, and one-tap update checks.
 
 ### Cast (Universal Cast)
 - **Live Screen Mirroring**: Stream your screen over local Wi-Fi to any Smart TV or PC browser via MJPEG (`MediaProjection` foreground service) or open system Wireless Display / Chromecast settings.
@@ -43,7 +43,7 @@
 - **Activity Log**: Tracks sent and received transfers locally.
 
 ### Tools (Utility Lab)
-- **Internet Speed Test**: Measures ping latency, jitter, download speed (Cloudflare 10 MB / 5 MB endpoints with OVH fallback), and upload speed with radial gauges and recent run history.
+- **Internet Speed Test**: Measures ping latency, jitter, download speed (multi-server failover across Cloudflare 10 MB / 5 MB, CacheFly 10 MB, and OVH 10 MB with Range probing), and upload speed, complete with server selector, Quick mode, live throughput sparkline, quality rating (`4K Video`, `HD Calls`, `Gaming`), download time estimator, and clearable history.
 - **Network Diagnostic & Explainer**: Inspects Wi-Fi RSSI, band, gateway, DNS resolution, captive portals, public IP/edge location, and HTTP status codes, with a searchable plain-English guide to metrics, ports, HTTP errors, and fixes.
 - **LAN Subnet Scanner**: Concurrent `/24` sweep detecting reachable devices and common open ports (`80`, `443`, `22`, `445`, `8060`, `8008`, `8787`).
 - **Wake-on-LAN & Ping Probe**: Send UDP magic packets to wake sleeping PCs/NAS devices and probe hosts or specific TCP ports.
@@ -53,6 +53,16 @@
 - **Compass, Level & GPS**: Accelerometer/magnetometer azimuth compass, bubble spirit level, and live GPS coordinates/altitude/speed.
 - **Security & Timer**: Cryptographically strong password generator (`SecureRandom`, guaranteed character classes, entropy estimate), SHA-256 / MD5 file hash verifier, and millisecond stopwatch with laps.
 - **Torch & Units**: Hardware LED flashlight (`STEADY`, adjustable `STROBE`, `SOS`) and unit converter (Data Size, Speed/Bandwidth, Temperature, Length).
+- **Device & Battery Inspector**: Live readout of device model, Android/SDK version, ABI, battery level/status/temperature/voltage/health, RAM, storage, and screen resolution/DPI.
+- **IPv4 CIDR Subnet Calculator**: Computes network/broadcast addresses, subnet & wildcard masks, usable host range, total/usable counts, IP class, and private-range detection.
+- **Base64 & URL Codec**: Offline Base64 and URL encoder/decoder with error handling and clipboard copy.
+- **JSON Formatter & Validator**: Pretty-print (2-space indent), minify, validate syntax, and report top-level object keys or array items.
+- **Color Picker & WCAG Contrast Checker**: Interactive RGB/hex color picker with live WCAG 2.1 luminance contrast ratios and AA/AAA badges against white and black.
+- **Wi-Fi Channel & Signal Analyzer**: Live RSSI history graph, 2.4 GHz channel congestion bar chart, nearby AP list, and recommended clean channel advice for `2.4 GHz` (`1 / 6 / 11`) and `5 GHz`.
+- **EXIF Metadata Viewer & Stripper**: Inspect camera, date, lens, and GPS coordinates on photos picked via Android Photo Picker, and export a clean JPEG with sensitive metadata stripped.
+- **Regex Tester**: Live regex matching with highlight preview, capture groups, flags (`i`, `m`, `s`), and common presets (`Email`, `URL`, `IPv4`, `Hex Color`, `MAC`).
+- **Markdown Editor & Live Preview**: Write Markdown with native live preview, safe escaped HTML copy/share export, and PDF export.
+- **NFC Tag Reader & Writer**: Read tag UID, technologies, capacity, and NDEF records, or write URL, Text, and native Wi-Fi (`WFA WSC`) credentials to writable NFC tags.
 
 ---
 
@@ -130,7 +140,7 @@ The workflow in `.github/workflows/android-apk.yml` automatically builds the deb
 4. Uploads `ToolCuts-Raft-debug-apk` as a workflow artifact.
 5. Publishes `app-debug.apk` to **GitHub Releases** on pushes to `main`/`master` or `v*` tags.
 
-> **Updating on your phone:** Download the latest release APK from GitHub Releases (or export from AI Studio) and install it over the previous build. Open the **Hub** tab and check **App Updates** to confirm it reports **`Local APK v1.1`** (and that the bottom bar displays **`Lang`** instead of `Trans...`).
+> **Updating on your phone:** Download the latest release APK from GitHub Releases (or export from AI Studio) and install it over the previous build. Open the **Hub** tab and check **App Updates** to confirm it reports **`Local APK v1.3`** (and that the bottom bar displays **`Lang`** instead of `Trans...`).
 
 ---
 
@@ -144,6 +154,7 @@ The workflow in `.github/workflows/android-apk.yml` automatically builds the deb
 | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | Live GPS coordinates, altitude, and speed readout tool |
 | `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` (Android 12+) / `BLUETOOTH`, `BLUETOOTH_ADMIN` (≤ Android 11) | Viewing paired Bluetooth devices for direct file sharing (`neverForLocation`) |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `POST_NOTIFICATIONS` | Foreground notification while live Wi-Fi screen mirroring is active |
+| `NFC` (optional) | Reading and writing NDEF tags (URL, Text, Wi-Fi credentials) on NFC-equipped devices |
 
 Media selection uses the zero-permission **Android Photo Picker** (`PickVisualMedia`) instead of broad storage permissions.
 
@@ -154,4 +165,4 @@ Media selection uses the zero-permission **Android Photo Picker** (`PickVisualMe
 - **App Name**: ToolCuts Raft
 - **Application ID**: `com.aistudio.toolcutsraft.mzkqrx`
 - **Namespace**: `com.example`
-- **Current Version**: `1.1` (`versionCode = 2`)
+- **Current Version**: `1.3` (`versionCode = 4`)

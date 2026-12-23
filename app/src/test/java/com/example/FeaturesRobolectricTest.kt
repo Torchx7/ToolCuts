@@ -16,6 +16,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
+import android.graphics.Bitmap
+import android.media.ExifInterface
+import com.example.core.DevAndDeviceUtils
+import com.example.core.ExifMetadataUtils
+import com.example.core.NfcTagHelper
+import com.example.core.NfcWriteType
 import com.example.core.QrGenerator
 import com.example.core.SecurityToolsUtils
 import com.example.core.SharedFileItem
@@ -23,6 +29,7 @@ import com.example.core.WifiHttpServer
 import com.example.ui.components.StatusPill
 import com.example.ui.navigation.TopDestination
 import com.example.ui.theme.ToolCutsTheme
+import com.example.ui.viewmodel.ToolCategoryFilter
 import com.example.ui.viewmodel.ToolsViewModel
 import com.example.ui.viewmodel.UnitCategory
 import kotlinx.coroutines.test.runTest
@@ -264,5 +271,117 @@ class FeaturesRobolectricTest {
         val action = node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
         assertTrue(action.action?.invoke(layouts) == true)
         assertEquals("StatusPill must stay on 1 line", 1, layouts.first().lineCount)
+    }
+
+    @Test
+    fun `DevAndDeviceUtils readDeviceSnapshot returns valid metadata and ToolCategoryFilter exposes DEVICE_DEV`() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val snap = DevAndDeviceUtils.readDeviceSnapshot(context)
+        assertTrue(snap.manufacturerModel.isNotBlank())
+        assertTrue(snap.sdkInt >= 24)
+        assertTrue(snap.screenResolution.contains("px"))
+        assertTrue(ToolCategoryFilter.entries.contains(ToolCategoryFilter.DEVICE_DEV))
+    }
+
+    @Test
+    fun `DevAndDeviceUtils Base64 and URL codecs round-trip and handle invalid Base64`() {
+        val sample = "ToolCuts Raft v1.2 — hello world!"
+        val b64 = DevAndDeviceUtils.encodeBase64(sample)
+        assertEquals(sample, DevAndDeviceUtils.decodeBase64(b64).getOrThrow())
+        assertTrue(DevAndDeviceUtils.decodeBase64("%%%not-base64%%%").isFailure)
+
+        val query = "q=speed test & mode=quick+100%"
+        val enc = DevAndDeviceUtils.encodeUrl(query)
+        assertFalse(enc.contains(" "))
+        assertEquals(query, DevAndDeviceUtils.decodeUrl(enc).getOrThrow())
+    }
+
+    @Test
+    fun `DevAndDeviceUtils computeColorContrast calculates WCAG ratios accurately`() {
+        val black = DevAndDeviceUtils.computeColorContrast(0, 0, 0)
+        assertEquals("#000000", black.hex)
+        assertEquals(21.0, black.contrastOnWhite, 0.05)
+        assertEquals(1.0, black.contrastOnBlack, 0.05)
+        assertTrue(black.whitePassesAA)
+        assertTrue(black.whitePassesAAA)
+        assertFalse(black.blackPassesAA)
+
+        val white = DevAndDeviceUtils.computeColorContrast(255, 255, 255)
+        assertEquals("#FFFFFF", white.hex)
+        assertEquals(1.0, white.contrastOnWhite, 0.05)
+        assertEquals(21.0, white.contrastOnBlack, 0.05)
+        assertTrue(white.blackPassesAA)
+        assertTrue(white.blackPassesAAA)
+        assertFalse(white.whitePassesAA)
+    }
+
+    @Test
+    fun `DevAndDeviceUtils formatJson validates, pretty-prints, and minifies objects and arrays`() {
+        val objPretty = DevAndDeviceUtils.formatJson("""{"name":"ToolCuts","count":20}""", indentSpaces = 2)
+        assertNull(objPretty.error)
+        assertTrue(objPretty.formatted.contains("\n"))
+        assertTrue(objPretty.summary.contains("2 top-level key(s)"))
+
+        val objMin = DevAndDeviceUtils.formatJson("""{ "a" : 1 , "b" : 2 }""", indentSpaces = 0)
+        assertNull(objMin.error)
+        assertEquals("""{"a":1,"b":2}""", objMin.formatted)
+
+        val arr = DevAndDeviceUtils.formatJson("[1, 2, 3]", indentSpaces = 2)
+        assertNull(arr.error)
+        assertTrue(arr.summary.contains("3 item(s)"))
+
+        assertNotNull(DevAndDeviceUtils.formatJson("   ").error)
+        assertNotNull(DevAndDeviceUtils.formatJson("hello").error)
+        assertNotNull(DevAndDeviceUtils.formatJson("{bad json}").error)
+    }
+
+    @Test
+    fun `ExifMetadataUtils detects camera and GPS tags and strips them from output JPEG`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val sourceFile = File(context.cacheDir, "exif_test_src.jpg")
+        try {
+            val bmp = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+            sourceFile.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            bmp.recycle()
+
+            val exif = ExifInterface(sourceFile.absolutePath)
+            exif.setAttribute(ExifInterface.TAG_MAKE, "TestCam")
+            exif.setAttribute(ExifInterface.TAG_MODEL, "RaftOne")
+            exif.setAttribute(ExifInterface.TAG_SOFTWARE, "ToolCutsOS")
+            exif.setAttribute(ExifInterface.TAG_GPS_LATITUDE, "37/1,25/1,1919/100")
+            exif.setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, "N")
+            exif.setAttribute(ExifInterface.TAG_GPS_LONGITUDE, "122/1,5/1,240/100")
+            exif.setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, "W")
+            exif.saveAttributes()
+
+            val inspection = ExifMetadataUtils.inspectImage(context, Uri.fromFile(sourceFile)).getOrThrow()
+            assertTrue("Expected camera info detected", inspection.hasCameraInfo)
+            assertTrue("Expected GPS detected", inspection.hasGps)
+            assertTrue(inspection.fields.any { it.label == "Camera Make" && it.value == "TestCam" })
+
+            val stripped = ExifMetadataUtils.stripExifMetadata(context, Uri.fromFile(sourceFile)).getOrThrow()
+            assertTrue(stripped.sizeBytes > 0L)
+            val reInspected = ExifMetadataUtils.inspectImage(context, stripped.outputUri).getOrThrow()
+            assertFalse("GPS must be stripped", reInspected.hasGps)
+            assertFalse("Camera info must be stripped", reInspected.hasCameraInfo)
+        } finally {
+            sourceFile.delete()
+        }
+    }
+
+    @Test
+    fun `NfcTagHelper builds NDEF messages and new ToolCategoryFilters exist`() {
+        val urlMsg = NfcTagHelper.buildNdefMessage(NfcWriteType.URL, "toolcuts.app").getOrThrow()
+        assertEquals("https://toolcuts.app", urlMsg.records.first().toUri().toString())
+
+        val textMsg = NfcTagHelper.buildNdefMessage(NfcWriteType.TEXT, "Hello NFC").getOrThrow()
+        assertEquals(1, textMsg.records.size)
+
+        val wifiMsg = NfcTagHelper.buildNdefMessage(NfcWriteType.WIFI, "HomeWiFi", "Pass1234").getOrThrow()
+        assertEquals("application/vnd.wfa.wsc", String(wifiMsg.records.first().type, StandardCharsets.US_ASCII))
+
+        assertTrue(NfcTagHelper.buildNdefMessage(NfcWriteType.URL, "   ").isFailure)
+        assertTrue(ToolCategoryFilter.entries.contains(ToolCategoryFilter.WIFI_ANALYZER))
+        assertTrue(ToolCategoryFilter.entries.contains(ToolCategoryFilter.PRO_LAB))
     }
 }
