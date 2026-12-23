@@ -414,7 +414,9 @@ fun QrScreen(
                                             putExtra(Intent.EXTRA_STREAM, uri)
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        context.startActivity(Intent.createChooser(share, "Share QR Image"))
+                                        runCatching {
+                                            context.startActivity(Intent.createChooser(share, "Share QR Image"))
+                                        }
                                     }
                                 },
                                 modifier = Modifier
@@ -498,7 +500,7 @@ private fun CameraQrPreviewCard(
     }
 
     LaunchedEffect(torchEnabled, boundCamera) {
-        boundCamera?.cameraControl?.enableTorch(torchEnabled)
+        runCatching { boundCamera?.cameraControl?.enableTorch(torchEnabled) }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -506,10 +508,13 @@ private fun CameraQrPreviewCard(
         val scanner = BarcodeScanning.getClient()
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         var providerRef: ProcessCameraProvider? = null
+        var isDisposed = false
 
         cameraProviderFuture.addListener({
+            if (isDisposed) return@addListener
             runCatching {
                 val provider = cameraProviderFuture.get()
+                if (isDisposed) return@runCatching
                 providerRef = provider
                 val preview = Preview.Builder().build().also {
                     it.surfaceProvider = previewView.surfaceProvider
@@ -520,14 +525,14 @@ private fun CameraQrPreviewCard(
                     .also { imgAnalysis ->
                         imgAnalysis.setAnalyzer(executor) { imageProxy ->
                             val mediaImage = imageProxy.image
-                            if (mediaImage != null) {
+                            if (mediaImage != null && !isDisposed) {
                                 val input = InputImage.fromMediaImage(
                                     mediaImage,
                                     imageProxy.imageInfo.rotationDegrees
                                 )
                                 scanner.process(input)
                                     .addOnSuccessListener { barcodes ->
-                                        if (barcodes.isNotEmpty()) {
+                                        if (!isDisposed && barcodes.isNotEmpty()) {
                                             onBarcodesDetected(barcodes)
                                         }
                                     }
@@ -551,6 +556,8 @@ private fun CameraQrPreviewCard(
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            isDisposed = true
+            boundCamera = null
             runCatching { providerRef?.unbindAll() }
             runCatching { scanner.close() }
             executor.shutdown()

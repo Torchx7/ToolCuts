@@ -12,6 +12,7 @@ import com.example.data.local.QrHistoryEntity
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +55,8 @@ class QrViewModel(application: Application) : AndroidViewModel(application) {
 
     val history: StateFlow<List<QrHistoryEntity>> = repository.qrHistory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private var qrGenJob: Job? = null
 
     init {
         regenerateQr()
@@ -169,11 +172,29 @@ class QrViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.clearQrHistory() }
     }
 
+    private fun escapeWifiField(value: String): String = buildString(value.length) {
+        for (ch in value) {
+            if (ch == '\\' || ch == ';' || ch == ',' || ch == ':' || ch == '"') {
+                append('\\')
+            }
+            append(ch)
+        }
+    }
+
     private fun currentGeneratorPayload(): String {
         val st = _uiState.value
         return if (st.useWifiTemplate) {
             val ssid = st.wifiSsidInput.trim()
-            if (ssid.isEmpty()) "" else "WIFI:T:WPA;S:$ssid;P:${st.wifiPassInput};;"
+            if (ssid.isEmpty()) {
+                ""
+            } else {
+                val escapedSsid = escapeWifiField(ssid)
+                if (st.wifiPassInput.isEmpty()) {
+                    "WIFI:T:nopass;S:$escapedSsid;;"
+                } else {
+                    "WIFI:T:WPA;S:$escapedSsid;P:${escapeWifiField(st.wifiPassInput)};;"
+                }
+            }
         } else {
             st.generatorText
         }
@@ -181,7 +202,8 @@ class QrViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun regenerateQr() {
         val payload = currentGeneratorPayload()
-        viewModelScope.launch {
+        qrGenJob?.cancel()
+        qrGenJob = viewModelScope.launch {
             val bmp = QrGenerator.generateQrBitmap(payload, sizePx = 640)
             _uiState.value = _uiState.value.copy(generatedBitmap = bmp)
         }

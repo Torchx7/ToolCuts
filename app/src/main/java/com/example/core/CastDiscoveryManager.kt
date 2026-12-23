@@ -56,6 +56,8 @@ class CastDiscoveryManager(private val context: Context) {
     private val nsdListeners = mutableListOf<NsdManager.DiscoveryListener>()
     private val discoveredMap = LinkedHashMap<String, DiscoveredCastDevice>()
     private val routeInfoMap = LinkedHashMap<String, MediaRouter.RouteInfo>()
+    private val resolveQueue = ArrayDeque<Pair<NsdServiceInfo, Pair<String, CastTargetKind>>>()
+    private var isResolvingNsd = false
 
     private val routerCallback = object : MediaRouter.SimpleCallback() {
         override fun onRouteAdded(router: MediaRouter, info: MediaRouter.RouteInfo) = syncMediaRouterRoutes()
@@ -252,8 +254,11 @@ class CastDiscoveryManager(private val context: Context) {
                 connectTimeout = 1500
                 readTimeout = 1500
             }
-            val xml = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
+            val xml = try {
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
             val friendlyName = Regex("<friendly-device-name>(.*?)</friendly-device-name>", RegexOption.DOT_MATCHES_ALL)
                 .find(xml)?.groupValues?.get(1)?.trim()
                 ?: Regex("<model-name>(.*?)</model-name>", RegexOption.DOT_MATCHES_ALL)
@@ -278,8 +283,11 @@ class CastDiscoveryManager(private val context: Context) {
                 connectTimeout = 1800
                 readTimeout = 1800
             }
-            val xml = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
+            val xml = try {
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
 
             val friendlyName = Regex("<friendlyName>(.*?)</friendlyName>", RegexOption.DOT_MATCHES_ALL)
                 .find(xml)?.groupValues?.get(1)?.trim() ?: url.host
@@ -388,8 +396,11 @@ class CastDiscoveryManager(private val context: Context) {
                 readTimeout = 2500
                 doOutput = true
             }
-            val code = conn.responseCode
-            conn.disconnect()
+            val code = try {
+                conn.responseCode
+            } finally {
+                conn.disconnect()
+            }
             if (code !in 200..299) {
                 // Fallback: launch Roku Media Player channel (2213)
                 val launchConn = (URL("http://$hostIp:8060/launch/2213").openConnection() as HttpURLConnection).apply {
@@ -397,13 +408,15 @@ class CastDiscoveryManager(private val context: Context) {
                     connectTimeout = 2500
                     readTimeout = 2500
                 }
-                val launchCode = launchConn.responseCode
-                launchConn.disconnect()
+                val launchCode = try {
+                    launchConn.responseCode
+                } finally {
+                    launchConn.disconnect()
+                }
                 if (launchCode !in 200..299) {
                     error("Roku returned HTTP $code")
                 }
             }
-            Unit
         }
     }
 
@@ -416,9 +429,12 @@ class CastDiscoveryManager(private val context: Context) {
             setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"")
             setRequestProperty("SOAPACTION", "\"$soapAction\"")
         }
-        OutputStreamWriter(conn.outputStream).use { it.write(envelope) }
-        val code = conn.responseCode
-        conn.disconnect()
+        val code = try {
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(envelope) }
+            conn.responseCode
+        } finally {
+            conn.disconnect()
+        }
         if (code !in 200..299) {
             error("DLNA TV returned HTTP $code")
         }
@@ -431,9 +447,68 @@ class CastDiscoveryManager(private val context: Context) {
         }
     }
 
+    private fun enqueueResolve(serviceInfo: NsdServiceInfo, protocolLabel: String, kind: CastTargetKind) {
+        synchronized(resolveQueue) {
+            resolveQueue.addLast(serviceInfo to (protocolLabel to kind))
+            if (!isResolvingNsd) {
+                processNextResolve()
+            }
+        }
+    }
+
+    private fun processNextResolve() {
+        val manager = nsdManager ?: return
+        val next = synchronized(resolveQueue) {
+            if (resolveQueue.isEmpty()) {
+                isResolvingNsd = false
+                null
+            } else {
+                isResolvingNsd = true
+                resolveQueue.removeFirst()
+            }
+        } ?: return
+
+        val (serviceInfo, meta) = next
+        val (protocolLabel, kind) = meta
+        val started = runCatching {
+            @Suppress("DEPRECATION")
+            manager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                    processNextResolve()
+                }
+
+                override fun onServiceResolved(resolved: NsdServiceInfo) {
+                    val name = resolved.serviceName.ifBlank { protocolLabel }
+                    @Suppress("DEPRECATION")
+                    val host = resolved.host?.hostAddress
+                    if (host != null) {
+                        val key = "$kind:$name"
+                        addDiscovered(
+                            DiscoveredCastDevice(
+                                id = key,
+                                name = name,
+                                protocol = protocolLabel,
+                                hostOrDetail = "$host:${resolved.port}",
+                                kind = kind,
+                                hostIp = host
+                            )
+                        )
+                    }
+                    processNextResolve()
+                }
+            })
+            true
+        }.getOrDefault(false)
+        if (!started) {
+            processNextResolve()
+        }
+    }
+
     private fun startMdnsMultiScan() {
         val manager = nsdManager ?: return
-        if (nsdListeners.isNotEmpty()) return
+        synchronized(nsdListeners) {
+            if (nsdListeners.isNotEmpty()) return
+        }
 
         val types = listOf(
             Triple("_googlecast._tcp.", "Google Cast / Android TV", CastTargetKind.GOOGLE_CAST),
@@ -445,26 +520,7 @@ class CastDiscoveryManager(private val context: Context) {
             val listener = object : NsdManager.DiscoveryListener {
                 override fun onDiscoveryStarted(regType: String) {}
                 override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                    @Suppress("DEPRECATION")
-                    manager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
-                        override fun onServiceResolved(resolved: NsdServiceInfo) {
-                            val name = resolved.serviceName.ifBlank { protocolLabel }
-                            @Suppress("DEPRECATION")
-                            val host = resolved.host?.hostAddress ?: return
-                            val key = "$kind:$name"
-                            addDiscovered(
-                                DiscoveredCastDevice(
-                                    id = key,
-                                    name = name,
-                                    protocol = protocolLabel,
-                                    hostOrDetail = "$host:${resolved.port}",
-                                    kind = kind,
-                                    hostIp = host
-                                )
-                            )
-                        }
-                    })
+                    enqueueResolve(serviceInfo, protocolLabel, kind)
                 }
 
                 override fun onServiceLost(serviceInfo: NsdServiceInfo) {
@@ -477,13 +533,14 @@ class CastDiscoveryManager(private val context: Context) {
                 override fun onDiscoveryStopped(serviceType: String) {}
                 override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                     runCatching { manager.stopServiceDiscovery(this) }
+                    synchronized(nsdListeners) { nsdListeners.remove(this) }
                 }
 
                 override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
                     runCatching { manager.stopServiceDiscovery(this) }
                 }
             }
-            nsdListeners.add(listener)
+            synchronized(nsdListeners) { nsdListeners.add(listener) }
             runCatching {
                 manager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
             }
@@ -492,9 +549,15 @@ class CastDiscoveryManager(private val context: Context) {
 
     private fun stopMdnsMultiScan() {
         val manager = nsdManager ?: return
-        nsdListeners.forEach { listener ->
+        val copy = synchronized(nsdListeners) {
+            nsdListeners.toList().also { nsdListeners.clear() }
+        }
+        synchronized(resolveQueue) {
+            resolveQueue.clear()
+            isResolvingNsd = false
+        }
+        copy.forEach { listener ->
             runCatching { manager.stopServiceDiscovery(listener) }
         }
-        nsdListeners.clear()
     }
 }

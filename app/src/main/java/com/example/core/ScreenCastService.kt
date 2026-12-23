@@ -70,14 +70,18 @@ class ScreenCastService : Service() {
                     return START_NOT_STICKY
                 }
 
-                startAsForeground()
+                if (!startAsForeground()) {
+                    _state.value = ScreenMirrorState(error = "Unable to start foreground cast service. Check notification permission.")
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 startProjection(resultCode, dataIntent)
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun startAsForeground() {
+    private fun startAsForeground(): Boolean {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -117,7 +121,10 @@ class ScreenCastService : Service() {
         } else {
             0
         }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsType)
+        return runCatching {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsType)
+            true
+        }.getOrDefault(false)
     }
 
     private fun startProjection(resultCode: Int, dataIntent: Intent) {
@@ -200,7 +207,8 @@ class ScreenCastService : Service() {
                 val buffer = planes[0].buffer
                 val pixelStride = planes[0].pixelStride
                 val rowStride = planes[0].rowStride
-                val rowPadding = rowStride - pixelStride * width
+                if (pixelStride <= 0) return@setOnImageAvailableListener
+                val rowPadding = (rowStride - pixelStride * width).coerceAtLeast(0)
 
                 val fullWidth = width + rowPadding / pixelStride
                 val rawBitmap = Bitmap.createBitmap(fullWidth, height, Bitmap.Config.ARGB_8888)
@@ -278,15 +286,20 @@ class ScreenCastService : Service() {
     }
 
     private fun stopProjectionInternal() {
-        runCatching { virtualDisplay?.release() }
+        val display = virtualDisplay
         virtualDisplay = null
-        runCatching { imageReader?.close() }
+        val reader = imageReader
         imageReader = null
-        runCatching { mediaProjection?.stop() }
+        val projection = mediaProjection
         mediaProjection = null
-        runCatching { captureThread?.quitSafely() }
+        val thread = captureThread
         captureThread = null
         captureHandler = null
+
+        runCatching { display?.release() }
+        runCatching { reader?.close() }
+        runCatching { projection?.stop() }
+        runCatching { thread?.quitSafely() }
     }
 
     override fun onDestroy() {

@@ -168,10 +168,22 @@ class TranslateViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun speakTranslated() {
         val text = _uiState.value.translatedText
-        if (text.isBlank() || !_uiState.value.ttsReady) return
+        if (text.isBlank()) return
+        val engine = tts
+        if (engine == null || !_uiState.value.ttsReady) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Text-to-speech engine is not ready.")
+            return
+        }
         val locale = Locale.forLanguageTag(_uiState.value.targetCode)
-        tts?.language = locale
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "toolcuts_tts")
+        val result = engine.setLanguage(locale)
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "Voice playback isn't installed for ${displayNameFor(_uiState.value.targetCode)}."
+            )
+            return
+        }
+        _uiState.value = _uiState.value.copy(errorMessage = null)
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "toolcuts_tts")
     }
 
     fun toggleFavorite(id: Long, currentFavorite: Boolean) {

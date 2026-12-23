@@ -141,7 +141,8 @@ fun HubScreen(
                     ) {
                         StatusPill(
                             label = if (net.isConnected) "${net.transportLabel} • ${net.localIp}" else "Offline",
-                            isActive = net.isConnected
+                            isActive = net.isConnected,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         if (serverStatus.isRunning) {
                             StatusPill(

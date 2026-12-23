@@ -53,64 +53,67 @@ object PdfAndImageUtils {
             val contentWidth = pageWidth - margin * 2
 
             val doc = PdfDocument()
-            val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.BLACK
-                textSize = 18f
-                isFakeBoldText = true
-            }
-            val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.DKGRAY
-                textSize = 11.5f
-            }
-
-            val fullText = bodyText.trim().ifBlank { "(Empty document)" }
-            val layout = StaticLayout.Builder.obtain(fullText, 0, fullText.length, bodyPaint, contentWidth)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(4f, 1.15f)
-                .build()
-
-            var lineIdx = 0
-            var pageNum = 1
-            while (lineIdx < layout.lineCount) {
-                val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create()
-                val page = doc.startPage(pageInfo)
-                val canvas: Canvas = page.canvas
-                canvas.drawColor(Color.WHITE)
-
-                var y = margin.toFloat()
-                if (pageNum == 1 && title.isNotBlank()) {
-                    canvas.drawText(title, margin.toFloat(), y + 16f, titlePaint)
-                    y += 34f
+            try {
+                val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.BLACK
+                    textSize = 18f
+                    isFakeBoldText = true
+                }
+                val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.DKGRAY
+                    textSize = 11.5f
                 }
 
-                val maxBottom = (pageHeight - margin).toFloat()
+                val fullText = bodyText.trim().ifBlank { "(Empty document)" }
+                val layout = StaticLayout.Builder.obtain(fullText, 0, fullText.length, bodyPaint, contentWidth)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(4f, 1.15f)
+                    .build()
+
+                var lineIdx = 0
+                var pageNum = 1
                 while (lineIdx < layout.lineCount) {
-                    val lineHeight = (layout.getLineBottom(lineIdx) - layout.getLineTop(lineIdx)).toFloat()
-                    if (y + lineHeight > maxBottom && lineIdx > 0) break
-                    val start = layout.getLineStart(lineIdx)
-                    val end = layout.getLineEnd(lineIdx)
-                    val lineText = fullText.substring(start, end).replace("\n", "")
-                    canvas.drawText(lineText, margin.toFloat(), y - layout.getLineAscent(lineIdx), bodyPaint)
-                    y += lineHeight
-                    lineIdx++
+                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create()
+                    val page = doc.startPage(pageInfo)
+                    val canvas: Canvas = page.canvas
+                    canvas.drawColor(Color.WHITE)
+
+                    var y = margin.toFloat()
+                    if (pageNum == 1 && title.isNotBlank()) {
+                        canvas.drawText(title, margin.toFloat(), y + 16f, titlePaint)
+                        y += 34f
+                    }
+
+                    val maxBottom = (pageHeight - margin).toFloat()
+                    while (lineIdx < layout.lineCount) {
+                        val lineHeight = (layout.getLineBottom(lineIdx) - layout.getLineTop(lineIdx)).toFloat()
+                        if (y + lineHeight > maxBottom && lineIdx > 0) break
+                        val start = layout.getLineStart(lineIdx)
+                        val end = layout.getLineEnd(lineIdx)
+                        val lineText = fullText.substring(start, end).replace("\n", "")
+                        canvas.drawText(lineText, margin.toFloat(), y - layout.getLineAscent(lineIdx), bodyPaint)
+                        y += lineHeight
+                        lineIdx++
+                    }
+                    doc.finishPage(page)
+                    pageNum++
                 }
-                doc.finishPage(page)
-                pageNum++
+
+                val dir = File(context.cacheDir, "pdf_exports").apply { mkdirs() }
+                val fileName = "ToolCuts_OCR_${System.currentTimeMillis()}.pdf"
+                val outFile = File(dir, fileName)
+                FileOutputStream(outFile).use { fos -> doc.writeTo(fos) }
+
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+                ExportedPdfResult(
+                    uri = uri,
+                    fileName = fileName,
+                    sizeBytes = outFile.length(),
+                    pageCount = pageNum - 1
+                )
+            } finally {
+                doc.close()
             }
-
-            val dir = File(context.cacheDir, "pdf_exports").apply { mkdirs() }
-            val fileName = "ToolCuts_OCR_${System.currentTimeMillis()}.pdf"
-            val outFile = File(dir, fileName)
-            FileOutputStream(outFile).use { fos -> doc.writeTo(fos) }
-            doc.close()
-
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
-            ExportedPdfResult(
-                uri = uri,
-                fileName = fileName,
-                sizeBytes = outFile.length(),
-                pageCount = pageNum - 1
-            )
         }
     }
 
@@ -125,43 +128,46 @@ object PdfAndImageUtils {
             val margin = 24f
 
             val doc = PdfDocument()
-            var pageNum = 1
-            for (uri in imageUris) {
-                val bmp = decodeScaledBitmap(context, uri, 1600) ?: continue
-                val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create()
-                val page = doc.startPage(pageInfo)
-                val canvas = page.canvas
-                canvas.drawColor(Color.WHITE)
+            try {
+                var pageNum = 1
+                for (uri in imageUris) {
+                    val bmp = decodeScaledBitmap(context, uri, 1600) ?: continue
+                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create()
+                    val page = doc.startPage(pageInfo)
+                    val canvas = page.canvas
+                    canvas.drawColor(Color.WHITE)
 
-                val availW = pageWidth - margin * 2
-                val availH = pageHeight - margin * 2
-                val scale = minOf(availW / bmp.width.toFloat(), availH / bmp.height.toFloat())
-                val drawW = bmp.width * scale
-                val drawH = bmp.height * scale
-                val left = (pageWidth - drawW) / 2f
-                val top = (pageHeight - drawH) / 2f
+                    val availW = pageWidth - margin * 2
+                    val availH = pageHeight - margin * 2
+                    val scale = minOf(availW / bmp.width.toFloat(), availH / bmp.height.toFloat())
+                    val drawW = bmp.width * scale
+                    val drawH = bmp.height * scale
+                    val left = (pageWidth - drawW) / 2f
+                    val top = (pageHeight - drawH) / 2f
 
-                val dest = android.graphics.RectF(left, top, left + drawW, top + drawH)
-                canvas.drawBitmap(bmp, null, dest, null)
-                bmp.recycle()
-                doc.finishPage(page)
-                pageNum++
+                    val dest = android.graphics.RectF(left, top, left + drawW, top + drawH)
+                    canvas.drawBitmap(bmp, null, dest, null)
+                    bmp.recycle()
+                    doc.finishPage(page)
+                    pageNum++
+                }
+                require(pageNum > 1) { "Unable to decode selected images." }
+
+                val dir = File(context.cacheDir, "pdf_exports").apply { mkdirs() }
+                val fileName = "ToolCuts_Images_${System.currentTimeMillis()}.pdf"
+                val outFile = File(dir, fileName)
+                FileOutputStream(outFile).use { fos -> doc.writeTo(fos) }
+
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+                ExportedPdfResult(
+                    uri = uri,
+                    fileName = fileName,
+                    sizeBytes = outFile.length(),
+                    pageCount = pageNum - 1
+                )
+            } finally {
+                doc.close()
             }
-            require(pageNum > 1) { "Unable to decode selected images." }
-
-            val dir = File(context.cacheDir, "pdf_exports").apply { mkdirs() }
-            val fileName = "ToolCuts_Images_${System.currentTimeMillis()}.pdf"
-            val outFile = File(dir, fileName)
-            FileOutputStream(outFile).use { fos -> doc.writeTo(fos) }
-            doc.close()
-
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
-            ExportedPdfResult(
-                uri = uri,
-                fileName = fileName,
-                sizeBytes = outFile.length(),
-                pageCount = pageNum - 1
-            )
         }
     }
 

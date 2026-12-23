@@ -364,15 +364,21 @@ object NetworkDiagnosticEngine {
         val httpsOk = runCatching {
             val t0 = System.nanoTime()
             val conn = (URL("https://1.1.1.1/cdn-cgi/trace").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 2500
-                readTimeout = 2500
+                connectTimeout = 3500
+                readTimeout = 3500
+                setRequestProperty("User-Agent", "ToolCutsRaft/1.0 (Android)")
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-            httpsMs = ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
-            publicIp = Regex("^ip=(.+)$", RegexOption.MULTILINE).find(body)?.groupValues?.get(1)?.trim()
-            edgeLoc = Regex("^colo=(.+)$", RegexOption.MULTILINE).find(body)?.groupValues?.get(1)?.trim()
-            true
+            try {
+                val code = conn.responseCode
+                if (code !in 200..299) return@runCatching false
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                httpsMs = ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
+                publicIp = Regex("^ip=(.+)$", RegexOption.MULTILINE).find(body)?.groupValues?.get(1)?.trim()
+                edgeLoc = Regex("^colo=(.+)$", RegexOption.MULTILINE).find(body)?.groupValues?.get(1)?.trim()
+                true
+            } finally {
+                conn.disconnect()
+            }
         }.getOrDefault(false)
 
         findings.add(
@@ -392,7 +398,7 @@ object NetworkDiagnosticEngine {
         val health = when {
             isCaptive -> DiagnosticHealth.ACTION_NEEDED
             !httpsOk && !dnsOk -> DiagnosticHealth.OFFLINE
-            !httpsOk || !dnsOk || (signalDbm != null && signalDbm < -75) || (httpsMs ?: 0L) > 250L -> DiagnosticHealth.DEGRADED
+            !httpsOk || !dnsOk || (signalDbm != null && signalDbm < -75) || (httpsMs ?: 0L) > 1500L -> DiagnosticHealth.DEGRADED
             else -> DiagnosticHealth.HEALTHY
         }
 
@@ -467,12 +473,31 @@ object NetworkDiagnosticEngine {
                 val conn = (URL("https://$cleanHost/").openConnection() as HttpURLConnection).apply {
                     requestMethod = "HEAD"
                     instanceFollowRedirects = false
-                    connectTimeout = 2500
-                    readTimeout = 2500
+                    connectTimeout = 3000
+                    readTimeout = 3000
+                    setRequestProperty("User-Agent", "ToolCutsRaft/1.0 (Android)")
                 }
-                statusCode = conn.responseCode
-                serverHdr = conn.getHeaderField("Server")
-                conn.disconnect()
+                try {
+                    statusCode = conn.responseCode
+                    serverHdr = conn.getHeaderField("Server")
+                } finally {
+                    conn.disconnect()
+                }
+                if (statusCode == 405) {
+                    val getConn = (URL("https://$cleanHost/").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        instanceFollowRedirects = false
+                        connectTimeout = 3000
+                        readTimeout = 3000
+                        setRequestProperty("User-Agent", "ToolCutsRaft/1.0 (Android)")
+                    }
+                    try {
+                        statusCode = getConn.responseCode
+                        serverHdr = getConn.getHeaderField("Server")
+                    } finally {
+                        getConn.disconnect()
+                    }
+                }
             }
 
             DnsInspectResult(

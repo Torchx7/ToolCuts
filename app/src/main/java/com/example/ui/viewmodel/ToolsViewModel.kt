@@ -257,8 +257,11 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
     fun toggleStopwatch() {
         if (_uiState.value.stopwatchRunning) {
             stopwatchJob?.cancel()
-            stopwatchAccumulatedMs = _uiState.value.stopwatchElapsedMs
-            _uiState.value = _uiState.value.copy(stopwatchRunning = false)
+            stopwatchAccumulatedMs += (SystemClock.elapsedRealtime() - stopwatchStartElapsed).coerceAtLeast(0L)
+            _uiState.value = _uiState.value.copy(
+                stopwatchRunning = false,
+                stopwatchElapsedMs = stopwatchAccumulatedMs
+            )
         } else {
             stopwatchStartElapsed = SystemClock.elapsedRealtime()
             _uiState.value = _uiState.value.copy(stopwatchRunning = true)

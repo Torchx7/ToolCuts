@@ -73,9 +73,11 @@ fun OcrAndPdfToolsCard(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            val uri = PdfAndImageUtils.createTempCameraImageUri(context)
-            pendingCameraUri = uri
-            cameraCaptureLauncher.launch(uri)
+            runCatching {
+                val uri = PdfAndImageUtils.createTempCameraImageUri(context)
+                pendingCameraUri = uri
+                cameraCaptureLauncher.launch(uri)
+            }
         }
     }
 
@@ -122,9 +124,11 @@ fun OcrAndPdfToolsCard(
                             val hasCam = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
                                 PackageManager.PERMISSION_GRANTED
                             if (hasCam) {
-                                val uri = PdfAndImageUtils.createTempCameraImageUri(context)
-                                pendingCameraUri = uri
-                                cameraCaptureLauncher.launch(uri)
+                                runCatching {
+                                    val uri = PdfAndImageUtils.createTempCameraImageUri(context)
+                                    pendingCameraUri = uri
+                                    cameraCaptureLauncher.launch(uri)
+                                }
                             } else {
                                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                             }
@@ -364,5 +368,7 @@ private fun shareFileUri(context: android.content.Context, uri: Uri, mime: Strin
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, title))
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, title))
+    }
 }

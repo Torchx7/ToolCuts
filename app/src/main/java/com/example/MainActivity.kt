@@ -278,8 +278,9 @@ fun ToolCutsRootApp(
                                 },
                                 label = {
                                     Text(
-                                        text = dest.label,
+                                        text = dest.shortLabel,
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 },

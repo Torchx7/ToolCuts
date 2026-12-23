@@ -28,14 +28,15 @@ sealed interface AppRoute {
 
 enum class TopDestination(
     val label: String,
+    val shortLabel: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val testTag: String
 ) {
-    HUB("Hub", Icons.Filled.GridView, Icons.Outlined.GridView, "nav_hub"),
-    CAST("Cast", Icons.Filled.Cast, Icons.Outlined.Cast, "nav_cast"),
-    QR("QR", Icons.Filled.QrCodeScanner, Icons.Outlined.QrCodeScanner, "nav_qr"),
-    TRANSLATE("Translate", Icons.Filled.Translate, Icons.Outlined.Translate, "nav_translate"),
-    SHARE("Share", Icons.Filled.Share, Icons.Outlined.Share, "nav_share"),
-    TOOLS("Tools", Icons.Filled.Build, Icons.Outlined.Build, "nav_tools")
+    HUB("Hub", "Hub", Icons.Filled.GridView, Icons.Outlined.GridView, "nav_hub"),
+    CAST("Cast", "Cast", Icons.Filled.Cast, Icons.Outlined.Cast, "nav_cast"),
+    QR("QR", "QR", Icons.Filled.QrCodeScanner, Icons.Outlined.QrCodeScanner, "nav_qr"),
+    TRANSLATE("Translate", "Lang", Icons.Filled.Translate, Icons.Outlined.Translate, "nav_translate"),
+    SHARE("Share", "Share", Icons.Filled.Share, Icons.Outlined.Share, "nav_share"),
+    TOOLS("Tools", "Tools", Icons.Filled.Build, Icons.Outlined.Build, "nav_tools")
 }

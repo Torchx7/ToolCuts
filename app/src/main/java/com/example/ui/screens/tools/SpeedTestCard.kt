@@ -40,6 +40,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.SpeedTestPhase
 import com.example.core.SpeedTestProgress
@@ -100,20 +103,28 @@ fun SpeedTestCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Filled.Speed, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Column {
-                        Text(text = "Internet Speed Test", style = MaterialTheme.typography.titleMedium)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Internet Speed Test",
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Text(
                             text = "${labState.networkSnapshot.transportLabel} • ${st.serverLabel}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -139,9 +150,11 @@ fun SpeedTestCard(
                 )
             }
 
-            // Three Material 3 Mini Gauges: Download, Upload, Jitter + Ping
+            // Three Material 3 Mini Gauges: Download, Upload, Jitter (equal height)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MiniMetricGaugeCard(
@@ -151,7 +164,9 @@ fun SpeedTestCard(
                     fraction = mbpsToGaugeFraction(st.downloadMbps),
                     accentColor = CrimsonPrimary,
                     icon = Icons.Filled.ArrowDownward,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 MiniMetricGaugeCard(
                     title = "Upload",
@@ -160,17 +175,37 @@ fun SpeedTestCard(
                     fraction = mbpsToGaugeFraction(st.uploadMbps),
                     accentColor = EmberOrange,
                     icon = Icons.Filled.ArrowUpward,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 MiniMetricGaugeCard(
                     title = "Jitter",
                     valueText = String.format(Locale.US, "%.1f", st.jitterMs),
-                    unitText = "ms • Ping ${st.pingMs.toInt()}",
+                    unitText = "ms",
                     fraction = (1f - (st.jitterMs / 50f)).coerceIn(0.08f, 1f),
                     accentColor = SignalGreen,
                     icon = Icons.Filled.Timeline,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
+            }
+
+            if (st.pingMs > 0f) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Text(
+                        text = "Ping Latency: ${st.pingMs.toInt()} ms  •  Jitter: ${String.format(Locale.US, "%.1f", st.jitterMs)} ms",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
 
             st.errorMessage?.let { err ->
@@ -407,9 +442,28 @@ private fun MiniMetricGaugeCard(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Text(text = title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = valueText, style = MaterialTheme.typography.titleMedium)
-            Text(text = unitText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = unitText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

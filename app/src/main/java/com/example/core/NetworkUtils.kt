@@ -110,18 +110,33 @@ object NetworkUtils {
                     if (ok) {
                         PingResult(cleanHost, null, true, elapsed, "Resolved ${addr.hostAddress}")
                     } else {
-                        // Try TCP 80/443 fallback since ICMP is often blocked on Android
-                        val tcp80 = runCatching {
+                        // Try TCP 443/80 fallback since ICMP is often blocked on Android
+                        val tcp443 = runCatching {
                             Socket().use { it.connect(InetSocketAddress(addr, 443), timeoutMs) }
                             true
                         }.getOrDefault(false)
+                        val tcp80 = if (!tcp443) {
+                            runCatching {
+                                Socket().use { it.connect(InetSocketAddress(addr, 80), timeoutMs) }
+                                true
+                            }.getOrDefault(false)
+                        } else false
+                        val openFallbackPort = when {
+                            tcp443 -> 443
+                            tcp80 -> 80
+                            else -> null
+                        }
                         val totalElapsed = (System.currentTimeMillis() - start).coerceAtLeast(1L)
                         PingResult(
                             cleanHost,
-                            if (tcp80) 443 else null,
-                            tcp80,
+                            openFallbackPort,
+                            openFallbackPort != null,
                             totalElapsed,
-                            if (tcp80) "Reachable via HTTPS (443)" else "Host unreachable / ICMP filtered"
+                            when (openFallbackPort) {
+                                443 -> "Reachable via HTTPS (443)"
+                                80 -> "Reachable via HTTP (80)"
+                                else -> "Host unreachable / ICMP filtered"
+                            }
                         )
                     }
                 }

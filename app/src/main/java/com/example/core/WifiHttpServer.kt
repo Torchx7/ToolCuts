@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -18,6 +19,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
@@ -123,8 +125,16 @@ class WifiHttpServer(private val context: Context) {
         }
         stop()
 
-        val socket = runCatching { ServerSocket(preferredPort) }.getOrElse {
-            ServerSocket(0)
+        val socket = runCatching {
+            ServerSocket().apply {
+                reuseAddress = true
+                bind(InetSocketAddress(preferredPort))
+            }
+        }.getOrElse {
+            ServerSocket().apply {
+                reuseAddress = true
+                bind(InetSocketAddress(0))
+            }
         }
         serverSocket = socket
         val actualPort = socket.localPort
@@ -163,7 +173,7 @@ class WifiHttpServer(private val context: Context) {
     }
 
     private fun handleClient(client: Socket) {
-        _status.value = _status.value.copy(activeConnections = _status.value.activeConnections + 1)
+        _status.update { it.copy(activeConnections = it.activeConnections + 1) }
         try {
             client.soTimeout = 30_000
             val input = BufferedInputStream(client.getInputStream(), 64 * 1024)
@@ -240,9 +250,7 @@ class WifiHttpServer(private val context: Context) {
             // Client disconnected or socket closed
         } finally {
             runCatching { client.close() }
-            _status.value = _status.value.copy(
-                activeConnections = (_status.value.activeConnections - 1).coerceAtLeast(0)
-            )
+            _status.update { it.copy(activeConnections = (it.activeConnections - 1).coerceAtLeast(0)) }
         }
     }
 
@@ -316,7 +324,7 @@ class WifiHttpServer(private val context: Context) {
         output.flush()
 
         var lastSentSeq = -1L
-        while (_status.value.isRunning) {
+        while (_status.value.isRunning && _tvCastPayload.value is TvCastPayload.ScreenMirror) {
             val frame = latestScreenJpeg
             val seq = screenFrameSeq
             if (frame != null && seq != lastSentSeq) {
@@ -369,10 +377,20 @@ class WifiHttpServer(private val context: Context) {
                 function clearTimers(){
                   if(framePollTimer){ clearInterval(framePollTimer); framePollTimer = null; }
                 }
+                function safeHttpUrl(raw){
+                  if(!raw) return '';
+                  if(raw.startsWith('/')) return raw;
+                  try{
+                    const u = new URL(raw, window.location.href);
+                    if(u.protocol === 'http:' || u.protocol === 'https:') return u.href;
+                  }catch(e){}
+                  return '';
+                }
                 function render(st){
                   const stage = document.getElementById('stage');
                   const hud = document.getElementById('hud');
                   clearTimers();
+                  stage.textContent = '';
                   if(st.mode === 'screen'){
                     hud.textContent = 'Live Screen Mirror';
                     const img = document.createElement('img');
@@ -385,44 +403,67 @@ class WifiHttpServer(private val context: Context) {
                         img.src = '/screen/frame.jpg?t=' + Date.now();
                       }, 120);
                     };
-                    stage.innerHTML = '';
                     stage.appendChild(img);
                   } else if(st.mode === 'media'){
                     hud.textContent = st.title || 'Casting Media';
                     const m = (st.mime || '').toLowerCase();
-                    stage.innerHTML = '';
+                    const u = safeHttpUrl(st.url);
                     if(m.startsWith('video/')){
                       const v = document.createElement('video');
-                      v.src = st.url; v.controls = true; v.autoplay = true; v.playsInline = true;
+                      v.src = u; v.controls = true; v.autoplay = true; v.playsInline = true;
                       v.style.width = '100%'; v.style.height = '100%';
                       stage.appendChild(v);
                     } else if(m.startsWith('audio/')){
-                      stage.innerHTML = "<div class='card'><div class='badge'>AUDIO</div><h2>" + (st.title || 'Audio') + "</h2><audio src='" + st.url + "' controls autoplay style='width:100%;margin-top:16px'></audio></div>";
+                      const card = document.createElement('div'); card.className = 'card';
+                      const b = document.createElement('div'); b.className = 'badge'; b.textContent = 'AUDIO';
+                      const h = document.createElement('h2'); h.textContent = st.title || 'Audio';
+                      const a = document.createElement('audio'); a.src = u; a.controls = true; a.autoplay = true; a.style.width = '100%'; a.style.marginTop = '16px';
+                      card.append(b, h, a); stage.appendChild(card);
                     } else if(m.startsWith('image/')){
                       const img = document.createElement('img');
-                      img.src = st.url;
+                      img.src = u;
                       stage.appendChild(img);
                     } else {
-                      stage.innerHTML = "<div class='card'><h2>" + (st.title || 'Shared File') + "</h2><a class='btn' href='" + st.url + "' target='_blank'>Open / Download</a></div>";
+                      const card = document.createElement('div'); card.className = 'card';
+                      const h = document.createElement('h2'); h.textContent = st.title || 'Shared File';
+                      const a = document.createElement('a'); a.className = 'btn'; a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open / Download';
+                      card.append(h, a); stage.appendChild(card);
                     }
                   } else if(st.mode === 'url'){
                     hud.textContent = st.title || 'Web Stream Cast';
-                    const u = st.url || '';
-                    if(/\\.(mp4|webm|m3u8|ogg)(\\?|$)/i.test(u)){
-                      stage.innerHTML = "<video src='" + u + "' controls autoplay playsinline style='width:100%;height:100%'></video>";
-                    } else if(/\\.(mp3|wav|aac|flac)(\\?|$)/i.test(u)){
-                      stage.innerHTML = "<div class='card'><div class='badge'>STREAM</div><h2>" + (st.title || u) + "</h2><audio src='" + u + "' controls autoplay style='width:100%'></audio></div>";
-                    } else if(/\\.(jpg|jpeg|png|gif|webp)(\\?|$)/i.test(u)){
-                      stage.innerHTML = "<img src='" + u + "' />";
+                    const u = safeHttpUrl(st.url);
+                    if(!u){
+                      const p = document.createElement('p'); p.textContent = 'Unsupported URL protocol.'; stage.appendChild(p);
+                    } else if(/\.(mp4|webm|m3u8|ogg)(\?|$)/i.test(u)){
+                      const v = document.createElement('video'); v.src = u; v.controls = true; v.autoplay = true; v.playsInline = true; v.style.width = '100%'; v.style.height = '100%';
+                      stage.appendChild(v);
+                    } else if(/\.(mp3|wav|aac|flac)(\?|$)/i.test(u)){
+                      const card = document.createElement('div'); card.className = 'card';
+                      const b = document.createElement('div'); b.className = 'badge'; b.textContent = 'STREAM';
+                      const h = document.createElement('h2'); h.textContent = st.title || u;
+                      const a = document.createElement('audio'); a.src = u; a.controls = true; a.autoplay = true; a.style.width = '100%';
+                      card.append(b, h, a); stage.appendChild(card);
+                    } else if(/\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(u)){
+                      const img = document.createElement('img'); img.src = u; stage.appendChild(img);
                     } else {
-                      stage.innerHTML = "<div style='width:100%;height:100%;display:flex;flex-direction:column;gap:10px'><iframe src='" + u + "'></iframe><a class='btn' href='" + u + "' target='_blank'>Open Externally if Site Blocks Embed</a></div>";
+                      const wrap = document.createElement('div'); wrap.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;gap:10px';
+                      const f = document.createElement('iframe'); f.src = u;
+                      const a = document.createElement('a'); a.className = 'btn'; a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open Externally if Site Blocks Embed';
+                      wrap.append(f, a); stage.appendChild(wrap);
                     }
                   } else if(st.mode === 'text'){
                     hud.textContent = 'Cast Board';
-                    stage.innerHTML = "<div class='card'><div class='badge'>TC</div><h1>" + (st.title || '') + "</h1><p style='font-size:24px;line-height:1.45;white-space:pre-wrap'>" + (st.body || '') + "</p></div>";
+                    const card = document.createElement('div'); card.className = 'card';
+                    const b = document.createElement('div'); b.className = 'badge'; b.textContent = 'TC';
+                    const h = document.createElement('h1'); h.textContent = st.title || '';
+                    const p = document.createElement('p'); p.style.cssText = 'font-size:24px;line-height:1.45;white-space:pre-wrap'; p.textContent = st.body || '';
+                    card.append(b, h, p); stage.appendChild(card);
                   } else {
                     hud.textContent = 'ToolCuts Cast • Standby';
-                    stage.innerHTML = "<div class='badge'>TC</div><h1>Universal Cast Receiver Ready</h1><p style='color:#a1a1aa'>Choose Screen Mirror, Media, Web URL, or Text on your phone.</p>";
+                    const b = document.createElement('div'); b.className = 'badge'; b.textContent = 'TC';
+                    const h = document.createElement('h1'); h.textContent = 'Universal Cast Receiver Ready';
+                    const p = document.createElement('p'); p.style.color = '#a1a1aa'; p.textContent = 'Choose Screen Mirror, Media, Web URL, or Text on your phone.';
+                    stage.append(b, h, p);
                   }
                 }
                 async function poll(){
@@ -550,26 +591,37 @@ class WifiHttpServer(private val context: Context) {
 
         stream.use { input ->
             if (rangeHeader != null && rangeHeader.startsWith("bytes=") && total > 0) {
-                val rangeSpec = rangeHeader.removePrefix("bytes=").substringBefore(",")
+                val rangeSpec = rangeHeader.removePrefix("bytes=").substringBefore(",").trim()
                 val bounds = rangeSpec.split("-")
-                val start = bounds.getOrNull(0)?.toLongOrNull() ?: 0L
-                val end = bounds.getOrNull(1)?.toLongOrNull()?.coerceAtMost(total - 1) ?: (total - 1)
-                if (start in 0..end) {
-                    val length = end - start + 1
-                    skipFully(input, start)
-                    val headers = buildString {
-                        append("HTTP/1.1 206 Partial Content\r\n")
-                        append("Content-Type: ${item.mimeType}\r\n")
-                        append("Accept-Ranges: bytes\r\n")
-                        append("Content-Range: bytes $start-$end/$total\r\n")
-                        append("Content-Length: $length\r\n")
-                        append("Connection: close\r\n\r\n")
-                    }
+                val startStr = bounds.getOrNull(0)?.trim().orEmpty()
+                val endStr = bounds.getOrNull(1)?.trim().orEmpty()
+                val (start, end) = if (startStr.isEmpty() && endStr.isNotEmpty()) {
+                    val suffix = endStr.toLongOrNull() ?: 0L
+                    (total - suffix).coerceAtLeast(0L) to (total - 1)
+                } else {
+                    val s = startStr.toLongOrNull() ?: 0L
+                    val e = endStr.toLongOrNull()?.coerceAtMost(total - 1) ?: (total - 1)
+                    s to e
+                }
+                if (start !in 0..end || start >= total) {
+                    val headers = "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */$total\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                     output.write(headers.toByteArray(StandardCharsets.US_ASCII))
-                    copyBounded(input, output, length)
-                    _status.value = _status.value.copy(lastEvent = "Streamed ${item.name}")
                     return
                 }
+                val length = end - start + 1
+                skipFully(input, start)
+                val headers = buildString {
+                    append("HTTP/1.1 206 Partial Content\r\n")
+                    append("Content-Type: ${item.mimeType}\r\n")
+                    append("Accept-Ranges: bytes\r\n")
+                    append("Content-Range: bytes $start-$end/$total\r\n")
+                    append("Content-Length: $length\r\n")
+                    append("Connection: close\r\n\r\n")
+                }
+                output.write(headers.toByteArray(StandardCharsets.US_ASCII))
+                copyBounded(input, output, length)
+                _status.update { it.copy(lastEvent = "Streamed ${item.name}") }
+                return
             }
 
             val headers = buildString {
@@ -601,7 +653,13 @@ class WifiHttpServer(private val context: Context) {
             return
         }
 
-        val bodyBytes = readFixedBytes(input, contentLength.coerceAtMost(50L * 1024 * 1024).toInt())
+        val maxUploadBytes = 50L * 1024 * 1024
+        if (contentLength > maxUploadBytes) {
+            sendSimpleResponse(output, 413, "Payload Too Large", "Max upload size is 50 MB")
+            return
+        }
+
+        val bodyBytes = readFixedBytes(input, contentLength.toInt())
         val boundaryBytes = "--$boundary".toByteArray(StandardCharsets.ISO_8859_1)
         val headerEndMarker = "\r\n\r\n".toByteArray(StandardCharsets.ISO_8859_1)
 
@@ -619,7 +677,8 @@ class WifiHttpServer(private val context: Context) {
         val partHeaders = String(bodyBytes, partStart, headersEnd - partStart, StandardCharsets.UTF_8)
         val rawFileName = Regex("filename=\"([^\"]+)\"").find(partHeaders)?.groupValues?.get(1)
             ?: "upload_${System.currentTimeMillis()}.bin"
-        val cleanName = URLDecoder.decode(rawFileName, "UTF-8")
+        val decodedName = runCatching { URLDecoder.decode(rawFileName, "UTF-8") }.getOrDefault(rawFileName)
+        val cleanName = decodedName
             .substringAfterLast('/')
             .substringAfterLast('\\')
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
@@ -627,7 +686,7 @@ class WifiHttpServer(private val context: Context) {
 
         val dataStart = headersEnd + 4
         val nextBoundary = indexOfBytes(bodyBytes, boundaryBytes, dataStart)
-        val dataEnd = if (nextBoundary > 2) nextBoundary - 2 else bodyBytes.size
+        val dataEnd = if (nextBoundary >= dataStart + 2) nextBoundary - 2 else bodyBytes.size
         if (dataEnd <= dataStart) {
             sendSimpleResponse(output, 400, "Bad Request", "Empty file payload")
             return

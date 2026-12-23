@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.LanguageOption
@@ -154,7 +155,8 @@ fun TranslateScreen(
                     ) {
                         Text(
                             text = viewModel.displayNameFor(uiState.sourceCode),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -179,7 +181,8 @@ fun TranslateScreen(
                     ) {
                         Text(
                             text = viewModel.displayNameFor(uiState.targetCode),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -320,7 +323,9 @@ fun TranslateScreen(
                                             type = "text/plain"
                                             putExtra(Intent.EXTRA_TEXT, uiState.translatedText)
                                         }
-                                        context.startActivity(Intent.createChooser(share, "Share Translation"))
+                                        runCatching {
+                                            context.startActivity(Intent.createChooser(share, "Share Translation"))
+                                        }
                                     },
                                     modifier = Modifier.minimumInteractiveComponentSize()
                                 ) {

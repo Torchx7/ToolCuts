@@ -25,13 +25,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ScreenShare
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ScreenShare
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tv
@@ -153,7 +153,7 @@ fun CastScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.ScreenShare,
+                                    imageVector = Icons.AutoMirrored.Filled.ScreenShare,
                                     contentDescription = "Screen Mirror",
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -193,14 +193,18 @@ fun CastScreen(
                             } else {
                                 Button(
                                     onClick = {
-                                        val mpm = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                                        screenCaptureLauncher.launch(mpm.createScreenCaptureIntent())
+                                        runCatching {
+                                            val mpm = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                                            screenCaptureLauncher.launch(mpm.createScreenCaptureIntent())
+                                        }.onFailure {
+                                            Toast.makeText(context, "Screen capture unavailable on this device", Toast.LENGTH_SHORT).show()
+                                        }
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("cast_start_live_mirror")
                                 ) {
-                                    Icon(Icons.Filled.ScreenShare, contentDescription = null)
+                                    Icon(Icons.AutoMirrored.Filled.ScreenShare, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Mirror Screen to Any TV / Browser")
                                 }

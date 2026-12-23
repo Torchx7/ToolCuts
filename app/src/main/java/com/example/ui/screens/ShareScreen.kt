@@ -27,10 +27,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -371,6 +371,7 @@ fun ShareScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -393,7 +394,11 @@ fun ShareScreen(
                                 onClick = {
                                     val intent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
                                     runCatching { context.startActivity(intent) }.onFailure {
-                                        context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                                        }.onFailure {
+                                            Toast.makeText(context, "Unable to open Bluetooth settings", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             ) {
@@ -414,7 +419,7 @@ fun ShareScreen(
                                 .fillMaxWidth()
                                 .testTag("share_grant_bluetooth")
                         ) {
-                            Icon(Icons.Filled.BluetoothSearching, contentDescription = null)
+                            Icon(Icons.AutoMirrored.Filled.BluetoothSearching, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Discover Paired Bluetooth Devices")
                         }
@@ -459,7 +464,11 @@ fun ShareScreen(
                                 }
                             }
                             viewModel.logSystemShare("Bluetooth / System Share")
-                            context.startActivity(Intent.createChooser(shareIntent, "Send via Bluetooth, Quick Share, or Nearby"))
+                            runCatching {
+                                context.startActivity(Intent.createChooser(shareIntent, "Send via Bluetooth, Quick Share, or Nearby"))
+                            }.onFailure {
+                                Toast.makeText(context, "No compatible sharing app found", Toast.LENGTH_SHORT).show()
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -518,7 +527,11 @@ fun ShareScreen(
                                             putExtra(Intent.EXTRA_STREAM, uri)
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        context.startActivity(Intent.createChooser(share, "Open or Export File"))
+                                        runCatching {
+                                            context.startActivity(Intent.createChooser(share, "Open or Export File"))
+                                        }.onFailure {
+                                            Toast.makeText(context, "No app available to open this file", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 },
                                 modifier = Modifier.minimumInteractiveComponentSize()

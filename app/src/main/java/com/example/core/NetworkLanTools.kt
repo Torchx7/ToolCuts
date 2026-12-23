@@ -27,13 +27,13 @@ object NetworkLanTools {
         onProgress: (Int) -> Unit
     ): List<LanHostEntry> = withContext(Dispatchers.IO) {
         val parts = localIp.split(".")
-        if (parts.size != 4 || localIp == "127.0.0.1") {
+        if (parts.size != 4 || localIp == "127.0.0.1" || parts.any { it.toIntOrNull() !in 0..255 }) {
             return@withContext emptyList()
         }
         val prefix = "${parts[0]}.${parts[1]}.${parts[2]}"
         val semaphore = Semaphore(24)
         val commonPorts = listOf(80, 443, 22, 445, 8060, 8008, 8787)
-        var scannedCount = 0
+        val scannedCount = java.util.concurrent.atomic.AtomicInteger(0)
 
         coroutineScope {
             val jobs = (1..254).map { octet ->
@@ -54,11 +54,9 @@ object NetworkLanTools {
                         } else {
                             runCatching { InetAddress.getByName(ip).isReachable(220) }.getOrDefault(false)
                         }
-                        synchronized(commonPorts) {
-                            scannedCount += 1
-                            if (scannedCount % 16 == 0 || scannedCount == 254) {
-                                onProgress(scannedCount)
-                            }
+                        val done = scannedCount.incrementAndGet()
+                        if (done % 16 == 0 || done == 254) {
+                            onProgress(done)
                         }
                         if (reachable) {
                             val elapsed = (System.currentTimeMillis() - start).coerceAtLeast(1L)

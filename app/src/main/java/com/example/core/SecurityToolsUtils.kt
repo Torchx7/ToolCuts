@@ -36,15 +36,34 @@ object SecurityToolsUtils {
         includeDigits: Boolean,
         includeSymbols: Boolean
     ): PasswordResult {
-        val pool = buildString {
-            if (includeUpper) append(UPPER)
-            if (includeLower) append(LOWER)
-            if (includeDigits) append(DIGITS)
-            if (includeSymbols) append(SYMBOLS)
-            if (isEmpty()) append(LOWER).append(DIGITS)
+        val sets = buildList {
+            if (includeUpper) add(UPPER)
+            if (includeLower) add(LOWER)
+            if (includeDigits) add(DIGITS)
+            if (includeSymbols) add(SYMBOLS)
+            if (isEmpty()) {
+                add(LOWER)
+                add(DIGITS)
+            }
         }
+        val pool = sets.joinToString("")
         val safeLength = length.coerceIn(6, 64)
-        val chars = CharArray(safeLength) { pool[random.nextInt(pool.length)] }
+        val chars = CharArray(safeLength)
+        var idx = 0
+        for (set in sets) {
+            if (idx >= safeLength) break
+            chars[idx++] = set[random.nextInt(set.length)]
+        }
+        while (idx < safeLength) {
+            chars[idx++] = pool[random.nextInt(pool.length)]
+        }
+        // Fisher-Yates shuffle with SecureRandom
+        for (i in safeLength - 1 downTo 1) {
+            val j = random.nextInt(i + 1)
+            val tmp = chars[i]
+            chars[i] = chars[j]
+            chars[j] = tmp
+        }
         val entropy = (safeLength * log2(pool.length.toDouble())).toInt()
         return PasswordResult(
             password = String(chars),
