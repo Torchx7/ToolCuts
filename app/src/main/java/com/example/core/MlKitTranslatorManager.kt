@@ -23,8 +23,8 @@ data class TranslationOutput(
 
 class MlKitTranslatorManager {
 
-    private val languageIdentifier = LanguageIdentification.getClient()
-    private val modelManager = RemoteModelManager.getInstance()
+    private val languageIdentifier by lazy { LanguageIdentification.getClient() }
+    private val modelManager by lazy { RemoteModelManager.getInstance() }
 
     val supportedLanguages: List<LanguageOption> by lazy {
         TranslateLanguage.getAllLanguages()
@@ -58,16 +58,16 @@ class MlKitTranslatorManager {
             ?: error("Unsupported language code: $code")
         val model = TranslateRemoteModel.Builder(normalized).build()
         val conditions = DownloadConditions.Builder().build()
+        @Suppress("UNUSED_EXPRESSION")
         modelManager.download(model, conditions).await()
-        Unit
-    }
+    }.map { }
 
     suspend fun deleteLanguageModel(code: String): Result<Unit> = runCatching {
         val normalized = TranslateLanguage.fromLanguageTag(code) ?: return@runCatching
         val model = TranslateRemoteModel.Builder(normalized).build()
+        @Suppress("UNUSED_EXPRESSION")
         modelManager.deleteDownloadedModel(model).await()
-        Unit
-    }
+    }.map { }
 
     suspend fun translateText(
         text: String,

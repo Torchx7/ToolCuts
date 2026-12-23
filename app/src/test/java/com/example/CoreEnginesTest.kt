@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.core.CompassMath
 import com.example.core.DevAndDeviceUtils
 import com.example.core.MarkdownBlock
 import com.example.core.NetworkDiagnosticEngine
@@ -382,5 +383,29 @@ class CoreEnginesTest {
         val text = String(payload, Charsets.UTF_8)
         assertTrue(text.contains("RaftNet"))
         assertTrue(text.contains("Secret123"))
+    }
+
+    @Test
+    fun `CompassMath normalizes, smooths across North, unwraps, and labels cardinals`() {
+        assertEquals(0f, CompassMath.normalizeAzimuth(360f), 0.001f)
+        assertEquals(350f, CompassMath.normalizeAzimuth(-10f), 0.001f)
+        assertEquals(0f, CompassMath.normalizeAzimuth(Float.NaN), 0.001f)
+
+        // Crossing North from 355° to 5° is +10°, not -350°
+        assertEquals(10f, CompassMath.shortestAngleDelta(355f, 5f), 0.001f)
+        assertEquals(-10f, CompassMath.shortestAngleDelta(5f, 355f), 0.001f)
+
+        val smoothed = CompassMath.smoothAzimuth(355f, 5f, alpha = 0.5f)
+        assertEquals(0f, smoothed, 0.01f)
+
+        assertEquals(365f, CompassMath.unwrapAngle(355f, 5f), 0.001f)
+        assertEquals(-5f, CompassMath.unwrapAngle(5f, 355f), 0.001f)
+
+        assertEquals("N", CompassMath.cardinalDirection(0f))
+        assertEquals("N", CompassMath.cardinalDirection(359f))
+        assertEquals("NE", CompassMath.cardinalDirection(45f))
+        assertEquals("E", CompassMath.cardinalDirection(90f))
+        assertEquals("S", CompassMath.cardinalDirection(180f))
+        assertEquals("W", CompassMath.cardinalDirection(270f))
     }
 }

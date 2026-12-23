@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
@@ -30,18 +28,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.ui.components.PrecisionCard
 import com.example.ui.screens.copyToClipboard
-import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.SignalGreen
 import com.example.ui.viewmodel.ToolsUiState
 import com.example.ui.viewmodel.ToolsViewModel
@@ -61,101 +53,8 @@ fun CompassGpsCard(
         }
     }
 
-    val cardinal = when (((uiState.compassAzimuthDeg + 22.5f) % 360f).toInt() / 45) {
-        0 -> "N"
-        1 -> "NE"
-        2 -> "E"
-        3 -> "SE"
-        4 -> "S"
-        5 -> "SW"
-        6 -> "W"
-        else -> "NW"
-    }
-
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // 1. Digital Compass
-        PrecisionCard {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Filled.Explore, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(text = "Digital Compass", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(
-                        text = "${uiState.compassAzimuthDeg.toInt()}° $cardinal",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Canvas(modifier = Modifier.size(164.dp)) {
-                    val r = size.minDimension / 2f
-                    val c = Offset(size.width / 2f, size.height / 2f)
-                    drawCircle(color = Color(0xFF1A1A22), radius = r, center = c)
-                    drawCircle(
-                        color = CrimsonPrimary.copy(alpha = 0.7f),
-                        radius = r - 2.dp.toPx(),
-                        center = c,
-                        style = Stroke(width = 2.dp.toPx())
-                    )
-
-                    rotate(-uiState.compassAzimuthDeg, pivot = c) {
-                        // Tick marks
-                        for (deg in 0 until 360 step 30) {
-                            rotate(deg.toFloat(), pivot = c) {
-                                drawLine(
-                                    color = if (deg == 0) CrimsonPrimary else Color(0xFF71717A),
-                                    start = Offset(c.x, c.y - r + 6.dp.toPx()),
-                                    end = Offset(c.x, c.y - r + 14.dp.toPx()),
-                                    strokeWidth = if (deg == 0) 3.dp.toPx() else 1.5.dp.toPx()
-                                )
-                            }
-                        }
-                        // North needle (crimson)
-                        val northPath = Path().apply {
-                            moveTo(c.x, c.y - r * 0.68f)
-                            lineTo(c.x - 10.dp.toPx(), c.y)
-                            lineTo(c.x + 10.dp.toPx(), c.y)
-                            close()
-                        }
-                        drawPath(northPath, color = CrimsonPrimary)
-
-                        // South needle (silver)
-                        val southPath = Path().apply {
-                            moveTo(c.x, c.y + r * 0.68f)
-                            lineTo(c.x - 10.dp.toPx(), c.y)
-                            lineTo(c.x + 10.dp.toPx(), c.y)
-                            close()
-                        }
-                        drawPath(southPath, color = Color(0xFFD4D4DC))
-                    }
-                    drawCircle(color = Color.White, radius = 5.dp.toPx(), center = c)
-                }
-
-                if (!uiState.hasMagnetometer) {
-                    Text(
-                        text = "Magnetometer sensor unavailable on this device/emulator.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        // 2. GPS Coordinates, Altimeter & Speed
+        // GPS Coordinates, Altimeter & Speed
         PrecisionCard(accentBorder = uiState.gpsActive) {
             Column(
                 modifier = Modifier.padding(16.dp),

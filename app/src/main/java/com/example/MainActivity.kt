@@ -74,11 +74,13 @@ import com.example.ui.screens.TranslateScreen
 import com.example.ui.theme.ToolCutsTheme
 import com.example.ui.viewmodel.CastViewModel
 import com.example.ui.viewmodel.HubViewModel
+import com.example.ui.viewmodel.ProSuiteViewModel
 import com.example.ui.viewmodel.QrViewModel
 import com.example.ui.viewmodel.ShareViewModel
 import com.example.ui.viewmodel.ToolsLabViewModel
 import com.example.ui.viewmodel.ToolsViewModel
 import com.example.ui.viewmodel.TranslateViewModel
+import com.example.ui.viewmodel.UltraSuiteViewModel
 
 class MainActivity : ComponentActivity() {
     private val toolsLabViewModel: ToolsLabViewModel by viewModels()
@@ -203,6 +205,8 @@ fun ToolCutsRootApp(
     shareViewModel: ShareViewModel = viewModel(),
     toolsViewModel: ToolsViewModel = viewModel(),
     toolsLabViewModel: ToolsLabViewModel = viewModel(),
+    proSuiteViewModel: ProSuiteViewModel = viewModel(),
+    ultraSuiteViewModel: UltraSuiteViewModel = viewModel(),
     onCastTabClicked: () -> Unit = {}
 ) {
     val navController = rememberNavController()
@@ -305,6 +309,8 @@ fun ToolCutsRootApp(
                             shareViewModel = shareViewModel,
                             toolsViewModel = toolsViewModel,
                             toolsLabViewModel = toolsLabViewModel,
+                            proSuiteViewModel = proSuiteViewModel,
+                            ultraSuiteViewModel = ultraSuiteViewModel,
                             onNavigateTop = { dest, text -> navigateToTop(dest, text) }
                         )
                     }
@@ -375,6 +381,8 @@ fun ToolCutsRootApp(
                         shareViewModel = shareViewModel,
                         toolsViewModel = toolsViewModel,
                         toolsLabViewModel = toolsLabViewModel,
+                        proSuiteViewModel = proSuiteViewModel,
+                        ultraSuiteViewModel = ultraSuiteViewModel,
                         onNavigateTop = { dest, text -> navigateToTop(dest, text) }
                     )
                 }
@@ -393,6 +401,8 @@ private fun ToolCutsNavHost(
     shareViewModel: ShareViewModel,
     toolsViewModel: ToolsViewModel,
     toolsLabViewModel: ToolsLabViewModel,
+    proSuiteViewModel: ProSuiteViewModel,
+    ultraSuiteViewModel: UltraSuiteViewModel,
     onNavigateTop: (TopDestination, String) -> Unit
 ) {
     NavHost(
@@ -442,6 +452,8 @@ private fun ToolCutsNavHost(
             ToolsScreen(
                 viewModel = toolsViewModel,
                 labViewModel = toolsLabViewModel,
+                proSuiteViewModel = proSuiteViewModel,
+                ultraSuiteViewModel = ultraSuiteViewModel,
                 onTranslateText = { text -> onNavigateTop(TopDestination.TRANSLATE, text) }
             )
         }

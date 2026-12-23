@@ -48,7 +48,11 @@ data class QrUiState(
 class QrViewModel(application: Application) : AndroidViewModel(application) {
     private val container = ToolCutsContainer.get(application)
     private val repository = container.repository
-    private val scanner = BarcodeScanning.getClient()
+    private var scannerInitialized = false
+    private val scanner by lazy {
+        scannerInitialized = true
+        BarcodeScanning.getClient()
+    }
 
     private val _uiState = MutableStateFlow(QrUiState())
     val uiState: StateFlow<QrUiState> = _uiState.asStateFlow()
@@ -244,6 +248,8 @@ class QrViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
-        runCatching { scanner.close() }
+        if (scannerInitialized) {
+            runCatching { scanner.close() }
+        }
     }
 }

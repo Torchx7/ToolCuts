@@ -115,7 +115,7 @@ data class ToolsLabUiState(
     val codecInput: String = "",
     val codecOutput: String = "",
     val codecError: String? = null,
-    val jsonInput: String = "{\"app\":\"ToolCuts Raft\",\"version\":\"1.3\",\"tools\":25}",
+    val jsonInput: String = "{\"app\":\"ToolCuts Raft\",\"version\":\"1.6\",\"tools\":49}",
     val jsonResult: JsonToolResult = JsonToolResult(),
     val colorR: Int = 225,
     val colorG: Int = 29,
@@ -156,7 +156,11 @@ data class ToolsLabUiState(
 
 class ToolsLabViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private var textRecognizerInitialized = false
+    private val textRecognizer by lazy {
+        textRecognizerInitialized = true
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    }
 
     private val _uiState = MutableStateFlow(
         ToolsLabUiState(networkSnapshot = NetworkUtils.getNetworkSnapshot(application))
@@ -834,6 +838,8 @@ class ToolsLabViewModel(application: Application) : AndroidViewModel(application
         super.onCleared()
         speedTestJob?.cancel()
         wifiMonitorJob?.cancel()
-        runCatching { textRecognizer.close() }
+        if (textRecognizerInitialized) {
+            runCatching { textRecognizer.close() }
+        }
     }
 }

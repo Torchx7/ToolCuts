@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
 import android.graphics.Bitmap
 import android.media.ExifInterface
+import android.view.Surface
+import com.example.core.CompassMath
 import com.example.core.DevAndDeviceUtils
 import com.example.core.ExifMetadataUtils
 import com.example.core.NfcTagHelper
@@ -383,5 +385,22 @@ class FeaturesRobolectricTest {
         assertTrue(NfcTagHelper.buildNdefMessage(NfcWriteType.URL, "   ").isFailure)
         assertTrue(ToolCategoryFilter.entries.contains(ToolCategoryFilter.WIFI_ANALYZER))
         assertTrue(ToolCategoryFilter.entries.contains(ToolCategoryFilter.PRO_LAB))
+    }
+
+    @Test
+    fun `CompassMath remaps rotation matrix across orientations and exposes FIELD_TOOLS and GPS_UNITS categories`() {
+        val identity = floatArrayOf(
+            1f, 0f, 0f,
+            0f, 1f, 0f,
+            0f, 0f, 1f
+        )
+        val flat0 = CompassMath.computeAzimuthFromRotationMatrix(identity, Surface.ROTATION_0)
+        val flat90 = CompassMath.computeAzimuthFromRotationMatrix(identity, Surface.ROTATION_90)
+        assertEquals(0f, flat0, 0.5f)
+        assertEquals(90f, flat90, 0.5f)
+
+        assertTrue(ToolCategoryFilter.entries.contains(ToolCategoryFilter.FIELD_TOOLS))
+        assertTrue(ToolCategoryFilter.entries.contains(ToolCategoryFilter.GPS_UNITS))
+        assertEquals("Compass, Level & Torch", ToolCategoryFilter.FIELD_TOOLS.label)
     }
 }

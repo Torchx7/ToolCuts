@@ -1,6 +1,6 @@
 # ToolCuts Raft
 
-![Version](https://img.shields.io/badge/version-1.3-E11D48)
+![Version](https://img.shields.io/badge/version-1.6-E11D48)
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84)
 ![Min SDK](https://img.shields.io/badge/minSdk-24-0A0A0C)
 ![Target SDK](https://img.shields.io/badge/targetSdk-36.1-0A0A0C)
@@ -16,7 +16,7 @@
 - Live network interface card (Wi-Fi / Cellular / Ethernet, local IP, link speed, and frequency).
 - Quick-launch tiles for every module with saved record counters.
 - Theme switcher (Obsidian Black & Crimson Red default plus light/system options).
-- **App Update Center** showing the installed version (`v1.3`), installer source, and one-tap update checks.
+- **App Update Center** showing the installed version (`v1.6`), installer source, and one-tap update checks.
 
 ### Cast (Universal Cast)
 - **Live Screen Mirroring**: Stream your screen over local Wi-Fi to any Smart TV or PC browser via MJPEG (`MediaProjection` foreground service) or open system Wireless Display / Chromecast settings.
@@ -50,9 +50,9 @@
 - **OCR & PDF Scanner**: Extract editable text from camera snaps or photos using ML Kit, translate/copy it, or export directly as a PDF.
 - **Image Compressor & PDF Merger**: Resize/compress JPEGs and merge multiple images into a single shareable PDF.
 - **Sound & dB Lab**: Live microphone decibel meter and sine-wave tone generator (`60 Hz – 16 kHz`).
-- **Compass, Level & GPS**: Accelerometer/magnetometer azimuth compass, bubble spirit level, and live GPS coordinates/altitude/speed.
+- **Compass, Level & Torch** (dedicated category): Hardware-fused **Digital Compass** (`TYPE_ROTATION_VECTOR` with low-pass `Mag + Accel` fallback, `DisplayManager` & upright tilt remapping, smooth dial rotation, accuracy/calibration hints), **Precision Spirit Level**, and **Tactical Torch** (`STEADY`, adjustable `STROBE`, `SOS`).
+- **GPS & Units**: Live GPS coordinates/altitude/speed readout and unit converter (Data Size, Speed/Bandwidth, Temperature, Length).
 - **Security & Timer**: Cryptographically strong password generator (`SecureRandom`, guaranteed character classes, entropy estimate), SHA-256 / MD5 file hash verifier, and millisecond stopwatch with laps.
-- **Torch & Units**: Hardware LED flashlight (`STEADY`, adjustable `STROBE`, `SOS`) and unit converter (Data Size, Speed/Bandwidth, Temperature, Length).
 - **Device & Battery Inspector**: Live readout of device model, Android/SDK version, ABI, battery level/status/temperature/voltage/health, RAM, storage, and screen resolution/DPI.
 - **IPv4 CIDR Subnet Calculator**: Computes network/broadcast addresses, subnet & wildcard masks, usable host range, total/usable counts, IP class, and private-range detection.
 - **Base64 & URL Codec**: Offline Base64 and URL encoder/decoder with error handling and clipboard copy.
@@ -63,6 +63,12 @@
 - **Regex Tester**: Live regex matching with highlight preview, capture groups, flags (`i`, `m`, `s`), and common presets (`Email`, `URL`, `IPv4`, `Hex Color`, `MAC`).
 - **Markdown Editor & Live Preview**: Write Markdown with native live preview, safe escaped HTML copy/share export, and PDF export.
 - **NFC Tag Reader & Writer**: Read tag UID, technologies, capacity, and NDEF records, or write URL, Text, and native Wi-Fi (`WFA WSC`) credentials to writable NFC tags.
+- **Sensors & Ruler** (4 tools): **Metal / Magnetometer Detector** (baseline zeroing, peak tracking, haptic alert threshold), **Light (Lux) & Proximity Meter**, **Barometer & Altitude Estimator** (sea-level calibration and trend detection), and calibrated **Ruler & Protractor** (mm/cm or inches, drag angle finder).
+- **Media & Audio** (4 tools): **Video Frame Extractor & Clip Trimmer** (PNG frame grab & lossless MP4 trim), **Bulk Image Resizer & Format Converter** (batch JPEG/PNG/WebP), **Voice Recorder & Waveform** (local AAC M4A memos with live bars & playback), and **Morse Code Translator** (Flash, Tone & Buzz playback).
+- **SSL, JWT & HTTP** (4 tools): **JWT Decoder** (header/payload pretty-print & expiry badge), **SSL / TLS Certificate Inspector** (issuer, expiry, protocol, cipher & SAN domains), **OTP / 2FA Code Generator** (offline RFC 6238 TOTP & `otpauth://` parser), and **HTTP Request Tester** (GET/POST/PUT/DELETE/HEAD with headers, body & JSON pretty-print).
+- **Time, Diff & Focus** (4 tools): **Unix Timestamp & World Clocks** (epoch ↔ UTC/Local/ISO + 7 cities), **Text Diff Checker** (LCS line diff with +/- counts), **CSV ↔ JSON Converter** (RFC-aware quotes + table preview), and **Pomodoro & Interval Timer** (25/5, 50/10 & 1/1 presets with haptic transitions).
+- **Cron, IDs & Base** (4 tools): **Cron Expression Explainer & Next Runs** (5-field schedules with presets), **UUID / ULID / NanoID Generator** (batch copy, uppercase/no-dash options), **Chmod Permission Calculator** (octal/symbolic matrix & command copy), and **Base Converter & Bitwise Lab** (`BIN`/`OCT`/`DEC`/`HEX` + `AND`/`OR`/`XOR`/`NOT`/`SHL`/`SHR`).
+- **Ports, Tuner, PDF & Dice** (4 tools): **TCP Port Scanner** (concurrent sweep with Web/Admin/DB/Cast presets & latency), **Metronome & Pitch Tuner** (BPM/time signature/Tap Tempo + mic autocorrelation tuner), **PDF Extractor & Page Reorder** (page thumbnails, reorder/drop, export PDF & ML Kit OCR text extraction), and **Dice, Coin Flip & Decision Wheel** (`d4–d100`, coin tally & animated spin wheel).
 
 ---
 
@@ -140,7 +146,7 @@ The workflow in `.github/workflows/android-apk.yml` automatically builds the deb
 4. Uploads `ToolCuts-Raft-debug-apk` as a workflow artifact.
 5. Publishes `app-debug.apk` to **GitHub Releases** on pushes to `main`/`master` or `v*` tags.
 
-> **Updating on your phone:** Download the latest release APK from GitHub Releases (or export from AI Studio) and install it over the previous build. Open the **Hub** tab and check **App Updates** to confirm it reports **`Local APK v1.3`** (and that the bottom bar displays **`Lang`** instead of `Trans...`).
+> **Updating on your phone:** Download the latest release APK from GitHub Releases (or export from AI Studio) and install it over the previous build. Open the **Hub** tab and check **App Updates** to confirm it reports **`Local APK v1.6`**.
 
 ---
 
@@ -155,6 +161,7 @@ The workflow in `.github/workflows/android-apk.yml` automatically builds the deb
 | `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` (Android 12+) / `BLUETOOTH`, `BLUETOOTH_ADMIN` (≤ Android 11) | Viewing paired Bluetooth devices for direct file sharing (`neverForLocation`) |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `POST_NOTIFICATIONS` | Foreground notification while live Wi-Fi screen mirroring is active |
 | `NFC` (optional) | Reading and writing NDEF tags (URL, Text, Wi-Fi credentials) on NFC-equipped devices |
+| `VIBRATE` | Haptic alerts for Metal Detector threshold, Morse code buzz playback, and Pomodoro timer transitions |
 
 Media selection uses the zero-permission **Android Photo Picker** (`PickVisualMedia`) instead of broad storage permissions.
 
@@ -165,4 +172,4 @@ Media selection uses the zero-permission **Android Photo Picker** (`PickVisualMe
 - **App Name**: ToolCuts Raft
 - **Application ID**: `com.aistudio.toolcutsraft.mzkqrx`
 - **Namespace**: `com.example`
-- **Current Version**: `1.3` (`versionCode = 4`)
+- **Current Version**: `1.6` (`versionCode = 7`)

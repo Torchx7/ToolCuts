@@ -21,29 +21,42 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.components.SectionHeader
 import com.example.ui.screens.tools.AudioToolsCard
 import com.example.ui.screens.tools.CompassGpsCard
+import com.example.ui.screens.tools.DevProCards
+import com.example.ui.screens.tools.DevProductivityCards
 import com.example.ui.screens.tools.DeviceAndDevToolsCard
 import com.example.ui.screens.tools.ExifAndNfcCards
+import com.example.ui.screens.tools.FieldToolsCard
 import com.example.ui.screens.tools.HardwareAndUnitCard
+import com.example.ui.screens.tools.MediaEverydayCards
+import com.example.ui.screens.tools.NetSecurityProCards
 import com.example.ui.screens.tools.NetworkDiagnosticCard
 import com.example.ui.screens.tools.NetworkPlusToolsCard
 import com.example.ui.screens.tools.OcrAndPdfToolsCard
+import com.example.ui.screens.tools.PortMusicPdfFunCards
 import com.example.ui.screens.tools.RegexAndMarkdownCards
 import com.example.ui.screens.tools.SecurityTimerCard
+import com.example.ui.screens.tools.SensorsRulerCards
 import com.example.ui.screens.tools.SpeedTestCard
 import com.example.ui.screens.tools.WifiAnalyzerCard
+import com.example.ui.viewmodel.ProSuiteViewModel
 import com.example.ui.viewmodel.ToolCategoryFilter
 import com.example.ui.viewmodel.ToolsLabViewModel
 import com.example.ui.viewmodel.ToolsViewModel
+import com.example.ui.viewmodel.UltraSuiteViewModel
 
 @Composable
 fun ToolsScreen(
     viewModel: ToolsViewModel,
     labViewModel: ToolsLabViewModel,
+    proSuiteViewModel: ProSuiteViewModel,
+    ultraSuiteViewModel: UltraSuiteViewModel,
     onTranslateText: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val labState by labViewModel.uiState.collectAsStateWithLifecycle()
+    val proState by proSuiteViewModel.uiState.collectAsStateWithLifecycle()
+    val ultraState by ultraSuiteViewModel.uiState.collectAsStateWithLifecycle()
 
     DisposableEffect(Unit) {
         viewModel.startMotionSensors()
@@ -62,7 +75,7 @@ fun ToolsScreen(
         item {
             SectionHeader(
                 title = "ToolCuts Utility Lab",
-                subtitle = "Speed Test, Wi-Fi Analyzer, Diagnostics, OCR/PDF, EXIF, Audio, LAN, Regex, Markdown, NFC & Dev"
+                subtitle = "49 Tools: Speed, Wi-Fi, Sensors, Video, Audio, JWT/SSL/TOTP, HTTP, Cron, IDs, Chmod, Ports, Tuner, PDF & Dice"
             )
         }
 
@@ -129,7 +142,16 @@ fun ToolsScreen(
             }
         }
 
-        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.COMPASS_GPS) {
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.FIELD_TOOLS) {
+            item {
+                FieldToolsCard(
+                    uiState = uiState,
+                    viewModel = viewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.GPS_UNITS) {
             item {
                 CompassGpsCard(
                     uiState = uiState,
@@ -149,7 +171,7 @@ fun ToolsScreen(
             }
         }
 
-        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.HARDWARE) {
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.GPS_UNITS) {
             item {
                 HardwareAndUnitCard(
                     uiState = uiState,
@@ -190,6 +212,60 @@ fun ToolsScreen(
                 RegexAndMarkdownCards(
                     labState = labState,
                     labViewModel = labViewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.SENSORS_FIELD) {
+            item {
+                SensorsRulerCards(
+                    state = proState,
+                    viewModel = proSuiteViewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.MEDIA_EVERYDAY) {
+            item {
+                MediaEverydayCards(
+                    state = proState,
+                    viewModel = proSuiteViewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.NET_SECURITY) {
+            item {
+                NetSecurityProCards(
+                    state = proState,
+                    viewModel = proSuiteViewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.DEV_PRODUCTIVITY) {
+            item {
+                DevProductivityCards(
+                    state = proState,
+                    viewModel = proSuiteViewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.DEV_PRO || filter == ToolCategoryFilter.DEVICE_DEV) {
+            item {
+                DevProCards(
+                    state = ultraState,
+                    viewModel = ultraSuiteViewModel
+                )
+            }
+        }
+
+        if (filter == ToolCategoryFilter.ALL || filter == ToolCategoryFilter.PORTS_MUSIC_FUN || filter == ToolCategoryFilter.NETWORK) {
+            item {
+                PortMusicPdfFunCards(
+                    state = ultraState,
+                    viewModel = ultraSuiteViewModel
                 )
             }
         }

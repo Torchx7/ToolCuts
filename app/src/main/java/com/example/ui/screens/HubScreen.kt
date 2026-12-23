@@ -293,9 +293,9 @@ fun HubScreen(
 
                     HubToolTile(
                         title = "ToolCuts Utility Lab",
-                        description = "Speed Test • Wi-Fi Analyzer • Network Diag • OCR, PDF & EXIF • dB Meter & Tone • LAN Scan & WoL • Compass & GPS • Password, Hash & Timer • Torch & Level • Device & Battery • Subnet, Base64, JSON & Color • Regex, Markdown & NFC",
+                        description = "Speed Test • Wi-Fi & SSL • Sensors & Ruler • Video & Audio • Morse, JWT, TOTP & HTTP • Cron, IDs, Chmod & Base • TCP Ports, Tuner, PDF Lab & Dice • Timezones, Diff, CSV↔JSON & Pomodoro",
                         icon = Icons.Filled.Build,
-                        badge = "25 Built-In Tools",
+                        badge = "49 Built-In Tools",
                         testTag = "hub_tile_tools",
                         onClick = { onNavigate(TopDestination.TOOLS) },
                         modifier = Modifier.fillMaxWidth()

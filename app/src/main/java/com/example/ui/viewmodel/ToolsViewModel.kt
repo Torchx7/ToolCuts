@@ -9,10 +9,14 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.display.DisplayManager
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Display
+import android.view.Surface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.CompassMath
 import com.example.core.DecibelMeterEngine
 import com.example.core.ToneGeneratorEngine
 import com.google.android.gms.location.LocationCallback
@@ -48,12 +52,18 @@ enum class ToolCategoryFilter(val label: String) {
     OCR_PDF("OCR & PDF"),
     AUDIO("Sound & dB"),
     NETWORK("LAN & Ping"),
-    COMPASS_GPS("Compass & GPS"),
+    FIELD_TOOLS("Compass, Level & Torch"),
+    GPS_UNITS("GPS & Units"),
     SECURITY("Security & Timer"),
-    HARDWARE("Torch & Units"),
     DEVICE_DEV("Device & Dev"),
     WIFI_ANALYZER("Wi-Fi Scan"),
-    PRO_LAB("Pro Tools")
+    PRO_LAB("Pro Tools"),
+    SENSORS_FIELD("Sensors & Ruler"),
+    MEDIA_EVERYDAY("Media & Audio"),
+    NET_SECURITY("SSL, JWT & HTTP"),
+    DEV_PRODUCTIVITY("Time, Diff & Focus"),
+    DEV_PRO("Cron, IDs & Base"),
+    PORTS_MUSIC_FUN("Ports, Tuner, PDF & Dice")
 }
 
 data class ToolsUiState(
@@ -64,6 +74,11 @@ data class ToolsUiState(
     val pitchDeg: Float = 0f,
     val rollDeg: Float = 0f,
     val compassAzimuthDeg: Float = 0f,
+    val compassUnwrappedDeg: Float = 0f,
+    val compassAccuracy: Int = SensorManager.SENSOR_STATUS_ACCURACY_HIGH,
+    val compassSensorSource: String = "Initializing",
+    val compassNeedsCalibration: Boolean = false,
+    val hasCompassSensor: Boolean = false,
     val hasMagnetometer: Boolean = false,
     val gpsActive: Boolean = false,
     val gpsLatitude: Double? = null,
@@ -92,6 +107,9 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
 
     private val cameraManager = application.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
     private val sensorManager = application.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val displayManager = application.getSystemService(DisplayManager::class.java)
+    private val rotationVectorSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+    private val geoRotationVectorSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
     private val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val magnetometer = sensorManager?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(application)
@@ -101,8 +119,14 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
 
     private val accelValues = FloatArray(3)
     private val magnetValues = FloatArray(3)
+    private val rotMatrix = FloatArray(9)
+    private val incMatrix = FloatArray(9)
+    private val remappedMatrix = FloatArray(9)
+    private val orientationAngles = FloatArray(3)
     private var hasAccel = false
     private var hasMag = false
+    private var hasActiveFusionReading = false
+    private var sensorInitializedAzimuth = false
 
     private val rearFlashCameraId: String? = runCatching {
         cameraManager?.cameraIdList?.firstOrNull { id ->
@@ -117,7 +141,14 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
     private val _uiState = MutableStateFlow(
         ToolsUiState(
             torchSupported = rearFlashCameraId != null,
-            hasMagnetometer = magnetometer != null
+            hasMagnetometer = magnetometer != null,
+            hasCompassSensor = rotationVectorSensor != null || geoRotationVectorSensor != null || (accelerometer != null && magnetometer != null),
+            compassSensorSource = when {
+                rotationVectorSensor != null -> "Rotation Vector"
+                geoRotationVectorSensor != null -> "Geo Fusion"
+                accelerometer != null && magnetometer != null -> "Mag + Accel"
+                else -> "Unavailable"
+            }
         )
     )
     val uiState: StateFlow<ToolsUiState> = _uiState.asStateFlow()
@@ -150,19 +181,74 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun startMotionSensors() {
-        accelerometer?.let { sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
-        magnetometer?.let { sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+        val sm = sensorManager ?: return
+        hasActiveFusionReading = false
+        // Register at GAME rate for fluid compass & level response
+        accelerometer?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        magnetometer?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        rotationVectorSensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        if (rotationVectorSensor == null) {
+            geoRotationVectorSensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        }
     }
 
     fun stopMotionSensors() {
         sensorManager?.unregisterListener(this)
     }
 
+    private fun currentDisplayRotation(): Int =
+        displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+
+    private fun updateCompassAzimuth(rawAzimuthDeg: Float, sourceLabel: String) {
+        val prev = _uiState.value
+        val nextAzimuth = if (!sensorInitializedAzimuth) {
+            sensorInitializedAzimuth = true
+            CompassMath.normalizeAzimuth(rawAzimuthDeg)
+        } else {
+            CompassMath.smoothAzimuth(prev.compassAzimuthDeg, rawAzimuthDeg, alpha = 0.22f)
+        }
+        val unwrapped = CompassMath.unwrapAngle(prev.compassUnwrappedDeg, nextAzimuth)
+        _uiState.value = prev.copy(
+            compassAzimuthDeg = nextAzimuth,
+            compassUnwrappedDeg = unwrapped,
+            compassSensorSource = sourceLabel
+        )
+    }
+
     override fun onSensorChanged(event: SensorEvent) {
         when (event.sensor.type) {
+            Sensor.TYPE_ROTATION_VECTOR,
+            Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> {
+                val ok = runCatching {
+                    SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
+                }.isSuccess
+                if (ok) {
+                    val az = CompassMath.computeAzimuthFromRotationMatrix(
+                        rotationMatrix = rotMatrix,
+                        displayRotation = currentDisplayRotation(),
+                        remappedOut = remappedMatrix,
+                        orientationOut = orientationAngles
+                    )
+                    hasActiveFusionReading = true
+                    val src = if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                        "Rotation Vector"
+                    } else {
+                        "Geo Fusion"
+                    }
+                    updateCompassAzimuth(az, src)
+                }
+            }
             Sensor.TYPE_ACCELEROMETER -> {
-                System.arraycopy(event.values, 0, accelValues, 0, 3)
-                hasAccel = true
+                if (!hasAccel) {
+                    System.arraycopy(event.values, 0, accelValues, 0, 3)
+                    hasAccel = true
+                } else {
+                    // Low-pass filter stabilizes both spirit level and mag+accel fallback
+                    val alpha = 0.20f
+                    accelValues[0] += alpha * (event.values[0] - accelValues[0])
+                    accelValues[1] += alpha * (event.values[1] - accelValues[1])
+                    accelValues[2] += alpha * (event.values[2] - accelValues[2])
+                }
                 val ax = accelValues[0]
                 val ay = accelValues[1]
                 val az = accelValues[2]
@@ -170,32 +256,54 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
                 val pitch = Math.toDegrees(atan2(ay.toDouble(), az.toDouble())).toFloat()
                 val prev = _uiState.value
                 _uiState.value = prev.copy(
-                    rollDeg = prev.rollDeg * 0.75f + roll * 0.25f,
-                    pitchDeg = prev.pitchDeg * 0.75f + pitch * 0.25f
+                    rollDeg = prev.rollDeg * 0.72f + roll * 0.28f,
+                    pitchDeg = prev.pitchDeg * 0.72f + pitch * 0.28f
                 )
+                if (!hasActiveFusionReading && hasMag) {
+                    computeFallbackCompass()
+                }
             }
             Sensor.TYPE_MAGNETIC_FIELD -> {
-                System.arraycopy(event.values, 0, magnetValues, 0, 3)
-                hasMag = true
-            }
-        }
-
-        if (hasAccel && hasMag) {
-            val rMat = FloatArray(9)
-            val iMat = FloatArray(9)
-            if (SensorManager.getRotationMatrix(rMat, iMat, accelValues, magnetValues)) {
-                val orient = FloatArray(3)
-                SensorManager.getOrientation(rMat, orient)
-                val azimuth = ((Math.toDegrees(orient[0].toDouble()).toFloat() + 360f) % 360f)
-                val prev = _uiState.value.compassAzimuthDeg
-                val delta = ((azimuth - prev + 540f) % 360f) - 180f
-                val smoothed = (prev + delta * 0.25f + 360f) % 360f
-                _uiState.value = _uiState.value.copy(compassAzimuthDeg = smoothed)
+                if (!hasMag) {
+                    System.arraycopy(event.values, 0, magnetValues, 0, 3)
+                    hasMag = true
+                } else {
+                    val alpha = 0.20f
+                    magnetValues[0] += alpha * (event.values[0] - magnetValues[0])
+                    magnetValues[1] += alpha * (event.values[1] - magnetValues[1])
+                    magnetValues[2] += alpha * (event.values[2] - magnetValues[2])
+                }
+                if (!hasActiveFusionReading && hasAccel) {
+                    computeFallbackCompass()
+                }
             }
         }
     }
 
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    private fun computeFallbackCompass() {
+        if (SensorManager.getRotationMatrix(rotMatrix, incMatrix, accelValues, magnetValues)) {
+            val az = CompassMath.computeAzimuthFromRotationMatrix(
+                rotationMatrix = rotMatrix,
+                displayRotation = currentDisplayRotation(),
+                remappedOut = remappedMatrix,
+                orientationOut = orientationAngles
+            )
+            updateCompassAzimuth(az, "Mag + Accel")
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        val type = sensor?.type ?: return
+        if (type == Sensor.TYPE_MAGNETIC_FIELD ||
+            type == Sensor.TYPE_ROTATION_VECTOR ||
+            type == Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR
+        ) {
+            _uiState.value = _uiState.value.copy(
+                compassAccuracy = accuracy,
+                compassNeedsCalibration = accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW
+            )
+        }
+    }
 
     @SuppressLint("MissingPermission")
     fun startGpsUpdates() {
