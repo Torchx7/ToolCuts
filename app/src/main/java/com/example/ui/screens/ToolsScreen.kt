@@ -17,6 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.components.SectionHeader
 import com.example.ui.screens.tools.AudioToolsCard
@@ -58,9 +61,21 @@ fun ToolsScreen(
     val proState by proSuiteViewModel.uiState.collectAsStateWithLifecycle()
     val ultraState by ultraSuiteViewModel.uiState.collectAsStateWithLifecycle()
 
-    DisposableEffect(Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
         viewModel.startMotionSensors()
-        onDispose { viewModel.stopMotionSensors() }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> viewModel.startMotionSensors()
+                Lifecycle.Event.ON_PAUSE -> viewModel.stopMotionSensors()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.stopMotionSensors()
+        }
     }
 
     val filter = uiState.selectedCategory

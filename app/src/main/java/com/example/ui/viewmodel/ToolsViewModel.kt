@@ -17,6 +17,7 @@ import android.view.Surface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.CompassMath
+import com.example.core.CompassSensorMode
 import com.example.core.DecibelMeterEngine
 import com.example.core.ToneGeneratorEngine
 import com.google.android.gms.location.LocationCallback
@@ -77,6 +78,9 @@ data class ToolsUiState(
     val compassUnwrappedDeg: Float = 0f,
     val compassAccuracy: Int = SensorManager.SENSOR_STATUS_ACCURACY_HIGH,
     val compassSensorSource: String = "Initializing",
+    val compassSensorMode: CompassSensorMode = CompassSensorMode.AUTO,
+    val compassFieldUt: Float = 0f,
+    val compassHasInterference: Boolean = false,
     val compassNeedsCalibration: Boolean = false,
     val hasCompassSensor: Boolean = false,
     val hasMagnetometer: Boolean = false,
@@ -126,6 +130,8 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
     private var hasAccel = false
     private var hasMag = false
     private var hasActiveFusionReading = false
+    private var lastFusionElapsedMs = 0L
+    private var wasUpright = false
     private var sensorInitializedAzimuth = false
 
     private val rearFlashCameraId: String? = runCatching {
@@ -180,24 +186,55 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
         _uiState.value = _uiState.value.copy(selectedCategory = category)
     }
 
+    fun setCompassSensorMode(mode: CompassSensorMode) {
+        sensorInitializedAzimuth = false
+        hasActiveFusionReading = false
+        lastFusionElapsedMs = 0L
+        _uiState.value = _uiState.value.copy(compassSensorMode = mode)
+        // Re-apply immediately if we already have cached accel + mag readings
+        if (mode == CompassSensorMode.MAG_ACCEL && hasAccel && hasMag) {
+            computeFallbackCompass()
+        }
+    }
+
+    fun recalibrateCompass() {
+        hasAccel = false
+        hasMag = false
+        hasActiveFusionReading = false
+        lastFusionElapsedMs = 0L
+        wasUpright = false
+        sensorInitializedAzimuth = false
+        stopMotionSensors()
+        startMotionSensors()
+    }
+
     fun startMotionSensors() {
         val sm = sensorManager ?: return
         hasActiveFusionReading = false
+        lastFusionElapsedMs = 0L
+        sensorInitializedAzimuth = false
+        wasUpright = false
+        sm.unregisterListener(this)
         // Register at GAME rate for fluid compass & level response
         accelerometer?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         magnetometer?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         rotationVectorSensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-        if (rotationVectorSensor == null) {
-            geoRotationVectorSensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-        }
+        geoRotationVectorSensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
     }
 
     fun stopMotionSensors() {
         sensorManager?.unregisterListener(this)
+        hasActiveFusionReading = false
+        lastFusionElapsedMs = 0L
     }
 
     private fun currentDisplayRotation(): Int =
         displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+
+    private fun isFusionFresh(): Boolean {
+        if (!hasActiveFusionReading) return false
+        return SystemClock.elapsedRealtime() - lastFusionElapsedMs <= 1_200L
+    }
 
     private fun updateCompassAzimuth(rawAzimuthDeg: Float, sourceLabel: String) {
         val prev = _uiState.value
@@ -205,7 +242,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
             sensorInitializedAzimuth = true
             CompassMath.normalizeAzimuth(rawAzimuthDeg)
         } else {
-            CompassMath.smoothAzimuth(prev.compassAzimuthDeg, rawAzimuthDeg, alpha = 0.22f)
+            CompassMath.smoothAzimuth(prev.compassAzimuthDeg, rawAzimuthDeg, alpha = 0.25f)
         }
         val unwrapped = CompassMath.unwrapAngle(prev.compassUnwrappedDeg, nextAzimuth)
         _uiState.value = prev.copy(
@@ -219,17 +256,30 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
         when (event.sensor.type) {
             Sensor.TYPE_ROTATION_VECTOR,
             Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> {
+                val mode = _uiState.value.compassSensorMode
+                if (mode == CompassSensorMode.MAG_ACCEL) return
+                // Prefer full Rotation Vector over Geo Fusion when both are present
+                if (event.sensor.type == Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR &&
+                    rotationVectorSensor != null &&
+                    isFusionFresh() &&
+                    _uiState.value.compassSensorSource == "Rotation Vector"
+                ) {
+                    return
+                }
                 val ok = runCatching {
                     SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
                 }.isSuccess
                 if (ok) {
+                    wasUpright = CompassMath.isHeldUpright(rotMatrix, wasUpright)
                     val az = CompassMath.computeAzimuthFromRotationMatrix(
                         rotationMatrix = rotMatrix,
                         displayRotation = currentDisplayRotation(),
                         remappedOut = remappedMatrix,
-                        orientationOut = orientationAngles
+                        orientationOut = orientationAngles,
+                        heldUpright = wasUpright
                     )
                     hasActiveFusionReading = true
+                    lastFusionElapsedMs = SystemClock.elapsedRealtime()
                     val src = if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
                         "Rotation Vector"
                     } else {
@@ -244,7 +294,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
                     hasAccel = true
                 } else {
                     // Low-pass filter stabilizes both spirit level and mag+accel fallback
-                    val alpha = 0.20f
+                    val alpha = 0.22f
                     accelValues[0] += alpha * (event.values[0] - accelValues[0])
                     accelValues[1] += alpha * (event.values[1] - accelValues[1])
                     accelValues[2] += alpha * (event.values[2] - accelValues[2])
@@ -259,7 +309,9 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
                     rollDeg = prev.rollDeg * 0.72f + roll * 0.28f,
                     pitchDeg = prev.pitchDeg * 0.72f + pitch * 0.28f
                 )
-                if (!hasActiveFusionReading && hasMag) {
+                val useMagAccel = prev.compassSensorMode == CompassSensorMode.MAG_ACCEL ||
+                    (prev.compassSensorMode == CompassSensorMode.AUTO && !isFusionFresh())
+                if (useMagAccel && hasMag) {
                     computeFallbackCompass()
                 }
             }
@@ -268,12 +320,23 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
                     System.arraycopy(event.values, 0, magnetValues, 0, 3)
                     hasMag = true
                 } else {
-                    val alpha = 0.20f
+                    val alpha = 0.22f
                     magnetValues[0] += alpha * (event.values[0] - magnetValues[0])
                     magnetValues[1] += alpha * (event.values[1] - magnetValues[1])
                     magnetValues[2] += alpha * (event.values[2] - magnetValues[2])
                 }
-                if (!hasActiveFusionReading && hasAccel) {
+                val fieldUt = CompassMath.magneticFieldStrengthUt(
+                    event.values[0], event.values[1], event.values[2]
+                )
+                val interference = CompassMath.hasMagneticInterference(fieldUt)
+                val prev = _uiState.value
+                _uiState.value = prev.copy(
+                    compassFieldUt = fieldUt,
+                    compassHasInterference = interference
+                )
+                val useMagAccel = prev.compassSensorMode == CompassSensorMode.MAG_ACCEL ||
+                    (prev.compassSensorMode == CompassSensorMode.AUTO && !isFusionFresh())
+                if (useMagAccel && hasAccel) {
                     computeFallbackCompass()
                 }
             }
@@ -282,11 +345,13 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application), 
 
     private fun computeFallbackCompass() {
         if (SensorManager.getRotationMatrix(rotMatrix, incMatrix, accelValues, magnetValues)) {
+            wasUpright = CompassMath.isHeldUpright(rotMatrix, wasUpright)
             val az = CompassMath.computeAzimuthFromRotationMatrix(
                 rotationMatrix = rotMatrix,
                 displayRotation = currentDisplayRotation(),
                 remappedOut = remappedMatrix,
-                orientationOut = orientationAngles
+                orientationOut = orientationAngles,
+                heldUpright = wasUpright
             )
             updateCompassAzimuth(az, "Mag + Accel")
         }

@@ -2,6 +2,14 @@ package com.example.core
 
 import android.hardware.SensorManager
 import android.view.Surface
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+enum class CompassSensorMode(val label: String) {
+    AUTO("Auto"),
+    ROTATION_VECTOR("Fusion"),
+    MAG_ACCEL("Mag+Accel")
+}
 
 object CompassMath {
 
@@ -12,8 +20,7 @@ object CompassMath {
     }
 
     fun shortestAngleDelta(fromDeg: Float, toDeg: Float): Float {
-        val diff = ((toDeg - fromDeg) % 360f + 540f) % 360f - 180f
-        return diff
+        return ((toDeg - fromDeg) % 360f + 540f) % 360f - 180f
     }
 
     fun smoothAzimuth(prevDeg: Float, nextDeg: Float, alpha: Float = 0.22f): Float {
@@ -50,24 +57,45 @@ object CompassMath {
         else -> "Waiting"
     }
 
+    fun magneticFieldStrengthUt(x: Float, y: Float, z: Float): Float {
+        if (!x.isFinite() || !y.isFinite() || !z.isFinite()) return 0f
+        return sqrt(x * x + y * y + z * z)
+    }
+
     /**
-     * Remaps a 3x3 rotation matrix to match the device display orientation and
-     * gracefully switches to upright (AXIS_X, AXIS_Z) when held vertically so the
-     * heading stays responsive instead of locking near 90° pitch.
+     * Earth's natural geomagnetic field is roughly 25–65 µT.
+     * Readings far outside this range indicate magnets, cases, or electronics nearby.
+     */
+    fun hasMagneticInterference(fieldUt: Float): Boolean {
+        if (!fieldUt.isFinite() || fieldUt <= 0f) return false
+        return fieldUt < 15f || fieldUt > 75f
+    }
+
+    /**
+     * Hysteresis prevents rapid flipping between flat and upright mapping around ~55° tilt.
+     */
+    fun isHeldUpright(rotationMatrix: FloatArray, wasUpright: Boolean): Boolean {
+        if (rotationMatrix.size < 9) return wasUpright
+        val zComponent = abs(rotationMatrix[8])
+        return if (wasUpright) zComponent < 0.62f else zComponent < 0.42f
+    }
+
+    /**
+     * Remaps a 3x3 rotation matrix to match display orientation.
+     * Flat mode tracks the top edge of the screen; upright mode tracks the back of the phone
+     * (-Z) so aiming toward a landmark reads its true heading instead of 180° inverted.
      */
     fun computeAzimuthFromRotationMatrix(
         rotationMatrix: FloatArray,
         displayRotation: Int,
         remappedOut: FloatArray = FloatArray(9),
-        orientationOut: FloatArray = FloatArray(3)
+        orientationOut: FloatArray = FloatArray(3),
+        heldUpright: Boolean = isHeldUpright(rotationMatrix, wasUpright = false)
     ): Float {
         val worldAxisX: Int
         val worldAxisY: Int
-        // rotationMatrix[8] is cos(tilt from flat). Below ~0.55 (~56° tilted upright),
-        // remap Y to Z so pointing the phone forward tracks compass heading reliably.
-        val isHeldUpright = kotlin.math.abs(rotationMatrix[8]) < 0.55f
 
-        if (isHeldUpright) {
+        if (heldUpright) {
             when (displayRotation) {
                 Surface.ROTATION_90 -> {
                     worldAxisX = SensorManager.AXIS_Z

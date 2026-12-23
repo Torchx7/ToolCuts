@@ -399,6 +399,49 @@ class FeaturesRobolectricTest {
         assertEquals(0f, flat0, 0.5f)
         assertEquals(90f, flat90, 0.5f)
 
+        // Upright phone facing North: device +X=East, +Y=Up, +Z=South (-Z points North)
+        val uprightNorth = floatArrayOf(
+            1f, 0f, 0f,
+            0f, 0f, -1f,
+            0f, 1f, 0f
+        )
+        // Upright phone facing East: device +X=South, +Y=Up, +Z=West (-Z points East)
+        val uprightEast = floatArrayOf(
+            0f, 0f, -1f,
+            -1f, 0f, 0f,
+            0f, 1f, 0f
+        )
+        // Upright phone facing South: device +X=West, +Y=Up, +Z=North (-Z points South)
+        val uprightSouth = floatArrayOf(
+            -1f, 0f, 0f,
+            0f, 0f, 1f,
+            0f, 1f, 0f
+        )
+        // Upright phone facing West: device +X=North, +Y=Up, +Z=East (-Z points West)
+        val uprightWest = floatArrayOf(
+            0f, 0f, 1f,
+            1f, 0f, 0f,
+            0f, 1f, 0f
+        )
+        assertEquals(0f, CompassMath.computeAzimuthFromRotationMatrix(uprightNorth, Surface.ROTATION_0), 0.5f)
+        assertEquals(90f, CompassMath.computeAzimuthFromRotationMatrix(uprightEast, Surface.ROTATION_0), 0.5f)
+        assertEquals(180f, CompassMath.computeAzimuthFromRotationMatrix(uprightSouth, Surface.ROTATION_0), 0.5f)
+        assertEquals(270f, CompassMath.computeAzimuthFromRotationMatrix(uprightWest, Surface.ROTATION_0), 0.5f)
+
+        // Hysteresis checks
+        assertTrue(CompassMath.isHeldUpright(uprightNorth, wasUpright = false))
+        assertTrue(!CompassMath.isHeldUpright(identity, wasUpright = true))
+
+        val midTilt = floatArrayOf(1f, 0f, 0f, 0f, 0.86f, -0.5f, 0f, 0.5f, 0.5f)
+        assertTrue(CompassMath.isHeldUpright(midTilt, wasUpright = true))
+        assertTrue(!CompassMath.isHeldUpright(midTilt, wasUpright = false))
+
+        // Magnetic interference checks (normal Earth field ~25-65 µT)
+        assertEquals(50f, CompassMath.magneticFieldStrengthUt(30f, 40f, 0f), 0.01f)
+        assertTrue(!CompassMath.hasMagneticInterference(48f))
+        assertTrue(CompassMath.hasMagneticInterference(110f))
+        assertTrue(CompassMath.hasMagneticInterference(8f))
+
         assertTrue(ToolCategoryFilter.entries.contains(ToolCategoryFilter.FIELD_TOOLS))
         assertTrue(ToolCategoryFilter.entries.contains(ToolCategoryFilter.GPS_UNITS))
         assertEquals("Compass, Level & Torch", ToolCategoryFilter.FIELD_TOOLS.label)

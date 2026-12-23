@@ -18,10 +18,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -41,6 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.core.CompassMath
+import com.example.core.CompassSensorMode
 import com.example.ui.components.PrecisionCard
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.CrimsonPrimary
@@ -99,17 +102,50 @@ fun FieldToolsCard(
                                 text = "Digital Compass",
                                 style = MaterialTheme.typography.titleMedium
                             )
+                            val fieldLabel = if (uiState.compassFieldUt > 0f) {
+                                String.format(Locale.US, " • %.0f µT", uiState.compassFieldUt)
+                            } else ""
                             Text(
-                                text = "${uiState.compassSensorSource} • Accuracy: $accuracyText",
+                                text = "${uiState.compassSensorSource} • $accuracyText$fieldLabel",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    StatusPill(
-                        label = "${uiState.compassAzimuthDeg.toInt()}° $cardinal",
-                        isActive = uiState.hasCompassSensor && !uiState.compassNeedsCalibration
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusPill(
+                            label = "${uiState.compassAzimuthDeg.toInt()}° $cardinal",
+                            isActive = uiState.hasCompassSensor && !uiState.compassNeedsCalibration && !uiState.compassHasInterference
+                        )
+                        IconButton(
+                            onClick = { viewModel.recalibrateCompass() },
+                            modifier = Modifier.testTag("compass_recalibrate_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = "Reset compass sensors",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                if (uiState.hasCompassSensor) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompassSensorMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = uiState.compassSensorMode == mode,
+                                onClick = { viewModel.setCompassSensorMode(mode) },
+                                label = { Text(mode.label) },
+                                modifier = Modifier.testTag("compass_mode_${mode.name.lowercase()}")
+                            )
+                        }
+                    }
                 }
 
                 val dialBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
@@ -212,7 +248,7 @@ fun FieldToolsCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                } else if (uiState.compassNeedsCalibration) {
+                } else if (uiState.compassHasInterference || uiState.compassNeedsCalibration) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
@@ -229,8 +265,17 @@ fun FieldToolsCard(
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)
                             )
+                            val warningMsg = if (uiState.compassHasInterference) {
+                                String.format(
+                                    Locale.US,
+                                    "Magnetic interference (%.0f µT, normal 25–65 µT) — move away from magnets, cases, or metal.",
+                                    uiState.compassFieldUt
+                                )
+                            } else {
+                                "Low accuracy — move your phone in a figure-8 away from metal or magnetic cases, or tap Reset."
+                            }
                             Text(
-                                text = "Low accuracy — move your phone in a figure-8 away from metal or magnetic cases to calibrate.",
+                                text = warningMsg,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -238,7 +283,7 @@ fun FieldToolsCard(
                     }
                 } else {
                     Text(
-                        text = "Point the top edge of your phone toward a landmark to read its bearing.",
+                        text = "Hold flat and point the top edge—or upright and aim the rear camera—toward a landmark.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
