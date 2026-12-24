@@ -65,9 +65,6 @@ import com.example.core.SpeedTestPhase
 import com.example.core.SpeedTestServer
 import com.example.ui.components.PrecisionCard
 import com.example.ui.components.StatusPill
-import com.example.ui.theme.CrimsonBright
-import com.example.ui.theme.CrimsonPrimary
-import com.example.ui.theme.EmberOrange
 import com.example.ui.theme.SignalGreen
 import com.example.ui.viewmodel.ToolsLabUiState
 import com.example.ui.viewmodel.ToolsLabViewModel
@@ -201,7 +198,7 @@ fun SpeedTestCard(
                 LinearProgressIndicator(
                     progress = { st.phaseProgress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
-                    color = if (st.phase == SpeedTestPhase.UPLOAD) EmberOrange else MaterialTheme.colorScheme.primary
+                    color = if (st.phase == SpeedTestPhase.UPLOAD) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -225,7 +222,7 @@ fun SpeedTestCard(
                     valueText = formatMbps(st.downloadMbps),
                     unitText = "Mbps",
                     fraction = mbpsToGaugeFraction(st.downloadMbps),
-                    accentColor = CrimsonPrimary,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     icon = Icons.Filled.ArrowDownward,
                     modifier = Modifier
                         .weight(1f)
@@ -236,7 +233,7 @@ fun SpeedTestCard(
                     valueText = formatMbps(st.uploadMbps),
                     unitText = "Mbps",
                     fraction = mbpsToGaugeFraction(st.uploadMbps),
-                    accentColor = EmberOrange,
+                    accentColor = MaterialTheme.colorScheme.secondary,
                     icon = Icons.Filled.ArrowUpward,
                     modifier = Modifier
                         .weight(1f)
@@ -474,6 +471,9 @@ private fun SpeedSparklineBox(
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = Modifier.fillMaxWidth()
     ) {
+        val dlColor = MaterialTheme.colorScheme.primary
+        val ulColor = MaterialTheme.colorScheme.secondary
+        val gridLineColor = MaterialTheme.colorScheme.outlineVariant
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -481,8 +481,8 @@ private fun SpeedSparklineBox(
             ) {
                 Text("Live Throughput Curve", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("● DL", style = MaterialTheme.typography.labelSmall, color = CrimsonPrimary)
-                    Text("● UL", style = MaterialTheme.typography.labelSmall, color = EmberOrange)
+                    Text("● DL", style = MaterialTheme.typography.labelSmall, color = dlColor)
+                    Text("● UL", style = MaterialTheme.typography.labelSmall, color = ulColor)
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -498,9 +498,8 @@ private fun SpeedSparklineBox(
                 ) * 1.15f
 
                 // Baseline grid lines
-                val gridColor = Color(0xFF2B2B36)
-                drawLine(gridColor, Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), 1.dp.toPx())
-                drawLine(gridColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                drawLine(gridLineColor, Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), 1.dp.toPx())
+                drawLine(gridLineColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
 
                 fun drawSeries(samples: List<Float>, color: Color) {
                     if (samples.size < 2) return
@@ -518,8 +517,8 @@ private fun SpeedSparklineBox(
                     )
                 }
 
-                drawSeries(downloadSamples, CrimsonPrimary)
-                drawSeries(uploadSamples, EmberOrange)
+                drawSeries(downloadSamples, dlColor)
+                drawSeries(uploadSamples, ulColor)
             }
         }
     }
@@ -534,10 +533,13 @@ private fun MainSpeedometerGauge(
 ) {
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val tickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+    val tertiaryColor = MaterialTheme.colorScheme.tertiary
     val arcBrush = if (isUpload) {
-        Brush.sweepGradient(listOf(EmberOrange, CrimsonBright, CrimsonPrimary))
+        Brush.sweepGradient(listOf(secondaryColor, tertiaryColor, primaryColor))
     } else {
-        Brush.sweepGradient(listOf(CrimsonPrimary, CrimsonBright, SignalGreen))
+        Brush.sweepGradient(listOf(primaryColor, secondaryColor, SignalGreen))
     }
 
     Box(
@@ -586,7 +588,7 @@ private fun MainSpeedometerGauge(
                 val x2 = center.x + (tickOuter * cos(rad)).toFloat()
                 val y2 = center.y + (tickOuter * sin(rad)).toFloat()
                 drawLine(
-                    color = if (i / 12f <= fraction) CrimsonBright else tickColor,
+                    color = if (i / 12f <= fraction) secondaryColor else tickColor,
                     start = Offset(x1, y1),
                     end = Offset(x2, y2),
                     strokeWidth = if (i % 3 == 0) 2.5.dp.toPx() else 1.2.dp.toPx(),

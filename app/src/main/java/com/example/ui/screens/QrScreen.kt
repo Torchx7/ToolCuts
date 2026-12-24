@@ -88,7 +88,7 @@ import com.example.data.local.QrHistoryEntity
 import com.example.ui.components.PrecisionCard
 import com.example.ui.components.QrCodePreviewBox
 import com.example.ui.components.SectionHeader
-import com.example.ui.theme.CrimsonPrimary
+import com.example.ui.theme.SignalGreen
 import com.example.ui.viewmodel.QrTabMode
 import com.example.ui.viewmodel.QrViewModel
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -576,7 +576,8 @@ private fun CameraQrPreviewCard(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Precision Crimson Reticle Overlay
+            // Precision Theme Reticle Overlay
+            val reticleColor = MaterialTheme.colorScheme.primary
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val boxSize = minOf(size.width, size.height) * 0.56f
                 val left = (size.width - boxSize) / 2f
@@ -587,17 +588,17 @@ private fun CameraQrPreviewCard(
                 val stroke = 3.5.dp.toPx()
 
                 // Top-left
-                drawLine(CrimsonPrimary, Offset(left, top), Offset(left + corner, top), stroke, StrokeCap.Round)
-                drawLine(CrimsonPrimary, Offset(left, top), Offset(left, top + corner), stroke, StrokeCap.Round)
+                drawLine(reticleColor, Offset(left, top), Offset(left + corner, top), stroke, StrokeCap.Round)
+                drawLine(reticleColor, Offset(left, top), Offset(left, top + corner), stroke, StrokeCap.Round)
                 // Top-right
-                drawLine(CrimsonPrimary, Offset(right - corner, top), Offset(right, top), stroke, StrokeCap.Round)
-                drawLine(CrimsonPrimary, Offset(right, top), Offset(right, top + corner), stroke, StrokeCap.Round)
+                drawLine(reticleColor, Offset(right - corner, top), Offset(right, top), stroke, StrokeCap.Round)
+                drawLine(reticleColor, Offset(right, top), Offset(right, top + corner), stroke, StrokeCap.Round)
                 // Bottom-left
-                drawLine(CrimsonPrimary, Offset(left, bottom - corner), Offset(left, bottom), stroke, StrokeCap.Round)
-                drawLine(CrimsonPrimary, Offset(left, bottom), Offset(left + corner, bottom), stroke, StrokeCap.Round)
+                drawLine(reticleColor, Offset(left, bottom - corner), Offset(left, bottom), stroke, StrokeCap.Round)
+                drawLine(reticleColor, Offset(left, bottom), Offset(left + corner, bottom), stroke, StrokeCap.Round)
                 // Bottom-right
-                drawLine(CrimsonPrimary, Offset(right - corner, bottom), Offset(right, bottom), stroke, StrokeCap.Round)
-                drawLine(CrimsonPrimary, Offset(right, bottom - corner), Offset(right, bottom), stroke, StrokeCap.Round)
+                drawLine(reticleColor, Offset(right - corner, bottom), Offset(right, bottom), stroke, StrokeCap.Round)
+                drawLine(reticleColor, Offset(right, bottom - corner), Offset(right, bottom), stroke, StrokeCap.Round)
             }
 
             Row(

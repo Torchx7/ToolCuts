@@ -8,17 +8,53 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-enum class ThemePreference(val label: String) {
-    DARK_CRIMSON("Black & Red"),
-    LIGHT_CRIMSON("Light Mode"),
-    SYSTEM("System")
+enum class ThemePreference(
+    val label: String,
+    val description: String,
+    val swatchPrimary: Color,
+    val swatchSecondary: Color
+) {
+    DARK_CRIMSON(
+        label = "Black & Red",
+        description = "Obsidian Black & Crimson Red",
+        swatchPrimary = CrimsonPrimary,
+        swatchSecondary = ObsidianBlack
+    ),
+    FIRE_TORCH(
+        label = "Fire",
+        description = "Supernova flame & molten ember palette",
+        swatchPrimary = TorchPrimary,
+        swatchSecondary = TorchSecondary
+    ),
+    ICE_CRYO(
+        label = "Ice",
+        description = "Sub-zero glacier & frost crystal palette",
+        swatchPrimary = CryoPrimary,
+        swatchSecondary = CryoSecondary
+    ),
+    LIGHT_CRIMSON(
+        label = "Light Mode",
+        description = "Clean alabaster & crimson accents",
+        swatchPrimary = CrimsonPrimary,
+        swatchSecondary = AlabasterBg
+    ),
+    SYSTEM(
+        label = "System",
+        description = "Follows your device dark or light setting",
+        swatchPrimary = CrimsonBright,
+        swatchSecondary = SlateMuted
+    )
 }
+
+val LocalToolCutsThemePreference = staticCompositionLocalOf { ThemePreference.DARK_CRIMSON }
 
 private val ToolCutsDarkColorScheme = darkColorScheme(
     primary = CrimsonPrimary,
@@ -44,6 +80,60 @@ private val ToolCutsDarkColorScheme = darkColorScheme(
     outline = SteelBorder,
     outlineVariant = Color(0xFF26262F),
     error = Color(0xFFFF5370),
+    onError = Color.Black
+)
+
+private val ToolCutsFireColorScheme = darkColorScheme(
+    primary = TorchPrimary,
+    onPrimary = Color.White,
+    primaryContainer = TorchContainer,
+    onPrimaryContainer = TorchOnContainer,
+    secondary = TorchSecondary,
+    onSecondary = Color(0xFF1F0A00),
+    secondaryContainer = TorchElevated,
+    onSecondaryContainer = TorchText,
+    tertiary = TorchTertiary,
+    onTertiary = Color(0xFF241400),
+    background = TorchBg,
+    onBackground = TorchText,
+    surface = TorchSurface,
+    onSurface = TorchText,
+    surfaceVariant = TorchCard,
+    onSurfaceVariant = TorchTextMuted,
+    surfaceContainerLowest = TorchBg,
+    surfaceContainerLow = TorchSurface,
+    surfaceContainer = TorchCard,
+    surfaceContainerHigh = TorchElevated,
+    outline = TorchBorder,
+    outlineVariant = TorchBorderSubtle,
+    error = Color(0xFFFF4D6D),
+    onError = Color.Black
+)
+
+private val ToolCutsIceColorScheme = darkColorScheme(
+    primary = CryoPrimary,
+    onPrimary = Color(0xFF001C26),
+    primaryContainer = CryoContainer,
+    onPrimaryContainer = CryoOnContainer,
+    secondary = CryoSecondary,
+    onSecondary = Color(0xFF021C26),
+    secondaryContainer = CryoElevated,
+    onSecondaryContainer = CryoText,
+    tertiary = CryoTertiary,
+    onTertiary = Color(0xFF04202C),
+    background = CryoBg,
+    onBackground = CryoText,
+    surface = CryoSurface,
+    onSurface = CryoText,
+    surfaceVariant = CryoCard,
+    onSurfaceVariant = CryoTextMuted,
+    surfaceContainerLowest = CryoBg,
+    surfaceContainerLow = CryoSurface,
+    surfaceContainer = CryoCard,
+    surfaceContainerHigh = CryoElevated,
+    outline = CryoBorder,
+    outlineVariant = CryoBorderSubtle,
+    error = Color(0xFFFF6B81),
     onError = Color.Black
 )
 
@@ -88,12 +178,20 @@ fun ToolCutsTheme(
     content: @Composable () -> Unit
 ) {
     val useDarkTheme = when (themePreference) {
-        ThemePreference.DARK_CRIMSON -> true
+        ThemePreference.DARK_CRIMSON,
+        ThemePreference.FIRE_TORCH,
+        ThemePreference.ICE_CRYO -> true
         ThemePreference.LIGHT_CRIMSON -> false
         ThemePreference.SYSTEM -> isSystemInDarkTheme()
     }
 
-    val colorScheme = if (useDarkTheme) ToolCutsDarkColorScheme else ToolCutsLightColorScheme
+    val colorScheme = when (themePreference) {
+        ThemePreference.DARK_CRIMSON -> ToolCutsDarkColorScheme
+        ThemePreference.FIRE_TORCH -> ToolCutsFireColorScheme
+        ThemePreference.ICE_CRYO -> ToolCutsIceColorScheme
+        ThemePreference.LIGHT_CRIMSON -> ToolCutsLightColorScheme
+        ThemePreference.SYSTEM -> if (useDarkTheme) ToolCutsDarkColorScheme else ToolCutsLightColorScheme
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -106,10 +204,12 @@ fun ToolCutsTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = ToolCutsShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalToolCutsThemePreference provides themePreference) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = ToolCutsShapes,
+            content = content
+        )
+    }
 }

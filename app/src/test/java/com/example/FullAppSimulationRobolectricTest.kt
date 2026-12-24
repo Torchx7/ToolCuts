@@ -19,6 +19,7 @@ import com.example.core.IdFormat
 import com.example.core.PdfLabUtils
 import com.example.core.PdfLoadedDoc
 import com.example.core.PdfPageItem
+import com.example.ui.theme.ThemePreference
 import com.example.ui.theme.ToolCutsTheme
 import com.example.ui.viewmodel.HubViewModel
 import com.example.ui.viewmodel.PomodoroPhase
@@ -244,5 +245,38 @@ class FullAppSimulationRobolectricTest {
         )
         val keptIndices = doc.pages.filter { it.included }.map { it.originalIndex }
         assertEquals(listOf(0, 2), keptIndices)
+    }
+
+    @Test
+    fun `Fire and Ice themes render cleanly across Hub and Tools screens`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val hubVm = HubViewModel(app)
+        val toolsVm = ToolsViewModel(app)
+        val labVm = ToolsLabViewModel(app)
+        val proVm = ProSuiteViewModel(app)
+        val ultraVm = UltraSuiteViewModel(app)
+
+        composeRule.setContent {
+            ToolCutsTheme(themePreference = ThemePreference.FIRE_TORCH) {
+                ToolCutsRootApp(
+                    hubViewModel = hubVm,
+                    toolsViewModel = toolsVm,
+                    toolsLabViewModel = labVm,
+                    proSuiteViewModel = proVm,
+                    ultraSuiteViewModel = ultraVm
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(500L)
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasScrollAction()).onFirst()
+            .performScrollToNode(hasTestTag("theme_chip_fire_torch"))
+        composeRule.onNodeWithTag("theme_chip_fire_torch").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("theme_chip_ice_cryo").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Fire").assertIsDisplayed()
+        composeRule.onNodeWithText("Ice").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_tools").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("ToolCuts Utility Lab").assertIsDisplayed()
     }
 }

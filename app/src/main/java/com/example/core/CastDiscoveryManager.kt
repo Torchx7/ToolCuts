@@ -108,9 +108,9 @@ class CastDiscoveryManager(private val context: Context) {
             discoveredMap.keys.filter { it.startsWith("mr:") }.forEach { discoveredMap.remove(it) }
             routeInfoMap.clear()
 
-            val count = router.routeCount
+            val count = runCatching { router.routeCount }.getOrDefault(0)
             for (i in 0 until count) {
-                val route = router.getRouteAt(i)
+                val route = runCatching { router.getRouteAt(i) }.getOrNull() ?: continue
                 val name = route.name?.toString()?.takeIf { it.isNotBlank() } ?: continue
                 if (name.equals("Phone", ignoreCase = true)) continue
                 val key = "mr:$name"

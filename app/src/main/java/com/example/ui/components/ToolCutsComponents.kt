@@ -49,10 +49,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -61,9 +63,70 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.CrimsonPrimary
+import com.example.ui.theme.CryoPrimary
+import com.example.ui.theme.CryoSecondary
+import com.example.ui.theme.LocalToolCutsThemePreference
 import com.example.ui.theme.SignalGreen
+import com.example.ui.theme.ThemePreference
+import com.example.ui.theme.TorchPrimary
+import com.example.ui.theme.TorchSecondary
 import kotlinx.coroutines.delay
+
+@Composable
+fun Modifier.themeAmbientBackdrop(): Modifier {
+    val pref = LocalToolCutsThemePreference.current
+    return this.drawBehind {
+        when (pref) {
+            ThemePreference.FIRE_TORCH -> {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            TorchPrimary.copy(alpha = 0.20f),
+                            TorchSecondary.copy(alpha = 0.08f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.85f, size.height * 0.92f),
+                        radius = size.maxDimension * 0.72f
+                    )
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            TorchSecondary.copy(alpha = 0.14f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.10f, size.height * 0.08f),
+                        radius = size.maxDimension * 0.48f
+                    )
+                )
+            }
+            ThemePreference.ICE_CRYO -> {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            CryoPrimary.copy(alpha = 0.18f),
+                            CryoSecondary.copy(alpha = 0.07f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.18f, size.height * 0.06f),
+                        radius = size.maxDimension * 0.70f
+                    )
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            CryoSecondary.copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.88f, size.height * 0.88f),
+                        radius = size.maxDimension * 0.55f
+                    )
+                )
+            }
+            else -> Unit
+        }
+    }
+}
 
 @Composable
 fun ToolCutsLogoMark(
@@ -80,14 +143,16 @@ fun ToolCutsLogoMark(
         label = "logo_spin"
     )
 
+    val handleColor = MaterialTheme.colorScheme.primary
+    val handleCore = MaterialTheme.colorScheme.surfaceContainerLowest
     Surface(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(12.dp))
             .clickable { targetSpin += 360f },
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF121212),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, handleColor.copy(alpha = 0.70f))
     ) {
         Box(contentAlignment = Alignment.Center) {
             Canvas(
@@ -98,15 +163,15 @@ fun ToolCutsLogoMark(
                 val w = this.size.width
                 val h = this.size.height
                 rotate(-45f, pivot = Offset(w / 2f, h / 2f)) {
-                    // Red handle with black grip stripe
+                    // Themed handle with dark grip stripe
                     drawRoundRect(
-                        color = CrimsonPrimary,
+                        color = handleColor,
                         topLeft = Offset(w * 0.52f, h * 0.34f),
                         size = Size(w * 0.40f, h * 0.32f),
                         cornerRadius = CornerRadius(w * 0.12f, w * 0.12f)
                     )
                     drawRoundRect(
-                        color = Color(0xFF141418),
+                        color = handleCore,
                         topLeft = Offset(w * 0.60f, h * 0.42f),
                         size = Size(w * 0.24f, h * 0.16f),
                         cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
@@ -123,7 +188,7 @@ fun ToolCutsLogoMark(
             Text(
                 text = "TC",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(3.dp)

@@ -14,17 +14,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SettingsBrightness
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Wifi
@@ -99,15 +108,22 @@ fun HubScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
+                val heroTopTint = when (themePref) {
+                    ThemePreference.FIRE_TORCH -> MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+                    ThemePreference.ICE_CRYO -> MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)
+                    else -> Color.Black.copy(alpha = 0.25f)
+                }
+                val heroBottomTint = when (themePref) {
+                    ThemePreference.FIRE_TORCH -> Color(0xFF1A0702).copy(alpha = 0.90f)
+                    ThemePreference.ICE_CRYO -> Color(0xFF041322).copy(alpha = 0.90f)
+                    else -> Color.Black.copy(alpha = 0.88f)
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.25f),
-                                    Color.Black.copy(alpha = 0.88f)
-                                )
+                                colors = listOf(heroTopTint, heroBottomTint)
                             )
                         )
                         .padding(18.dp)
@@ -307,17 +323,51 @@ fun HubScreen(
         item {
             SectionHeader(
                 title = "Appearance",
-                subtitle = "Default theme is Obsidian Black & Crimson Red"
+                subtitle = themePref.description
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ThemePreference.entries.forEach { option ->
+                    val icon = when (option) {
+                        ThemePreference.DARK_CRIMSON -> Icons.Filled.DarkMode
+                        ThemePreference.FIRE_TORCH -> Icons.Filled.LocalFireDepartment
+                        ThemePreference.ICE_CRYO -> Icons.Filled.AcUnit
+                        ThemePreference.LIGHT_CRIMSON -> Icons.Filled.LightMode
+                        ThemePreference.SYSTEM -> Icons.Filled.SettingsBrightness
+                    }
                     FilterChip(
                         selected = themePref == option,
                         onClick = { viewModel.setThemePreference(option) },
+                        leadingIcon = {
+                            Box(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(option.swatchPrimary, option.swatchSecondary)
+                                        )
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = Color.White.copy(alpha = 0.45f),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                            }
+                        },
                         label = { Text(option.label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,

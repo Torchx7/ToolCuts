@@ -15,8 +15,8 @@
 ### Hub
 - Live network interface card (Wi-Fi / Cellular / Ethernet, local IP, link speed, and frequency).
 - Quick-launch tiles for every module with saved record counters.
-- Theme switcher (Obsidian Black & Crimson Red default plus light/system options).
-- **App Update Center** showing the installed version (`v1.6.1`), installer source, and one-tap update checks.
+- Theme switcher (Obsidian Black & Crimson Red default, **Fire** supernova flame, **Ice** sub-zero cryo, Light Mode, and System).
+- **App Update Center** showing the installed version (`v1.7`), installer source, and one-tap update checks.
 
 ### Cast (Universal Cast)
 - **Live Screen Mirroring**: Stream your screen over local Wi-Fi to any Smart TV or PC browser via MJPEG (`MediaProjection` foreground service) or open system Wireless Display / Chromecast settings.
@@ -146,7 +146,7 @@ The workflow in `.github/workflows/android-apk.yml` automatically builds the deb
 4. Uploads `ToolCuts-Raft-debug-apk` as a workflow artifact.
 5. Publishes `app-debug.apk` to **GitHub Releases** on pushes to `main`/`master` or `v*` tags.
 
-> **Updating on your phone:** Download the latest release APK from GitHub Releases (or export from AI Studio) and install it over the previous build. Open the **Hub** tab and check **App Updates** to confirm it reports **`Local APK v1.6.1`**.
+> **Updating on your phone:** Download the latest release APK from GitHub Releases (or export from AI Studio) and install it over the previous build. Open the **Hub** tab and check **App Updates** to confirm it reports **`Local APK v1.7`**.
 
 ---
 

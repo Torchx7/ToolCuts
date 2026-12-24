@@ -63,6 +63,7 @@ import com.example.ui.components.CastFlameFlashOverlay
 import com.example.ui.components.DoomSpeedFlashOverlay
 import com.example.ui.components.ToolCutsIntroOverlay
 import com.example.ui.components.ToolCutsLogoMark
+import com.example.ui.components.themeAmbientBackdrop
 import com.example.ui.navigation.AppRoute
 import com.example.ui.navigation.TopDestination
 import com.example.ui.screens.CastScreen
@@ -297,7 +298,9 @@ fun ToolCutsRootApp(
                     }
 
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .themeAmbientBackdrop(),
                         contentAlignment = Alignment.TopCenter
                     ) {
                         ToolCutsNavHost(
@@ -369,6 +372,7 @@ fun ToolCutsRootApp(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .themeAmbientBackdrop()
                         .padding(innerPadding),
                     contentAlignment = Alignment.TopCenter
                 ) {

@@ -46,7 +46,6 @@ import com.example.core.CompassMath
 import com.example.core.CompassSensorMode
 import com.example.ui.components.PrecisionCard
 import com.example.ui.components.StatusPill
-import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.SignalGreen
 import com.example.ui.viewmodel.ToolsUiState
 import com.example.ui.viewmodel.ToolsViewModel
@@ -152,7 +151,7 @@ fun FieldToolsCard(
                 val tickMuted = MaterialTheme.colorScheme.onSurfaceVariant
                 val primaryColor = MaterialTheme.colorScheme.primary
                 val labelTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
-                val northTextColor = CrimsonPrimary.toArgb()
+                val northTextColor = primaryColor.toArgb()
 
                 Canvas(
                     modifier = Modifier
@@ -192,7 +191,7 @@ fun FieldToolsCard(
                             }
                             rotate(deg.toFloat(), pivot = c) {
                                 drawLine(
-                                    color = if (deg == 0) CrimsonPrimary else tickMuted.copy(alpha = if (isMedium) 0.9f else 0.45f),
+                                    color = if (deg == 0) primaryColor else tickMuted.copy(alpha = if (isMedium) 0.9f else 0.45f),
                                     start = Offset(c.x, c.y - r + 5.dp.toPx()),
                                     end = Offset(c.x, c.y - r + 5.dp.toPx() + tickLen),
                                     strokeWidth = if (isMajor) 2.6.dp.toPx() else 1.2.dp.toPx()
@@ -221,14 +220,14 @@ fun FieldToolsCard(
                             drawContext.canvas.nativeCanvas.drawText(letter, lx, ly, textPaint)
                         }
 
-                        // North needle (crimson)
+                        // North needle (theme primary)
                         val northPath = Path().apply {
                             moveTo(c.x, c.y - r * 0.56f)
                             lineTo(c.x - 9.dp.toPx(), c.y)
                             lineTo(c.x + 9.dp.toPx(), c.y)
                             close()
                         }
-                        drawPath(northPath, color = CrimsonPrimary)
+                        drawPath(northPath, color = primaryColor)
 
                         // South needle (silver)
                         val southPath = Path().apply {
@@ -326,13 +325,14 @@ fun FieldToolsCard(
 
                 val levelBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                 val gridLine = MaterialTheme.colorScheme.outlineVariant
+                val levelAccent = MaterialTheme.colorScheme.primary
 
                 Canvas(modifier = Modifier.size(154.dp)) {
                     val radius = size.minDimension / 2f
                     val center = Offset(size.width / 2f, size.height / 2f)
                     drawCircle(color = levelBg, radius = radius, center = center)
                     drawCircle(
-                        color = if (isLevel) SignalGreen else CrimsonPrimary,
+                        color = if (isLevel) SignalGreen else levelAccent,
                         radius = radius - 2.dp.toPx(),
                         center = center,
                         style = Stroke(width = 2.5.dp.toPx())
@@ -359,7 +359,7 @@ fun FieldToolsCard(
                     val dx = (uiState.rollDeg / 45f).coerceIn(-1f, 1f) * maxTravel
                     val dy = (uiState.pitchDeg / 45f).coerceIn(-1f, 1f) * maxTravel
                     drawCircle(
-                        color = if (isLevel) SignalGreen else CrimsonPrimary,
+                        color = if (isLevel) SignalGreen else levelAccent,
                         radius = 15.dp.toPx(),
                         center = Offset(center.x + dx, center.y + dy)
                     )
